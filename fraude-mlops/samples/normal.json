@@ -1,0 +1,4 @@
+{"monto": 85000, "monto_promedio_30d": 120000, "hora": 18, "dia_semana": 2, "canal": "POS",
+ "tipo_comercio": "supermercado", "ciudad": "Cali", "dispositivo_nuevo": 0,
+ "intentos_fallidos_login": 0, "distancia_km": 3, "txn_ultimas_24h": 2,
+ "antiguedad_cuenta_dias": 1500, "es_internacional": 0}

@@ -1,0 +1,7 @@
+name: fraudguard
+description: FraudGuard - deteccion de fraude en tiempo real con MLOps sobre AWS (ECS Fargate)
+runtime:
+  name: python
+  options:
+    toolchain: pip
+    virtualenv: venv

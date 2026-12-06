@@ -1,0 +1,23 @@
+{
+  "roc_auc": 0.9436847386894003,
+  "pr_auc": 0.5365875698871622,
+  "recall_at_review": 0.793233082706767,
+  "precision_at_review": 0.17583333333333334,
+  "recall_at_block": 0.5733082706766918,
+  "precision_at_block": 0.470679012345679,
+  "alert_rate": 0.08,
+  "fraud_rate": 0.017733333333333334,
+  "n_test": 30000,
+  "version": "v20261128-151945",
+  "model": "HistGradientBoostingClassifier",
+  "params": {
+    "learning_rate": 0.08,
+    "max_iter": 300,
+    "max_leaf_nodes": 31,
+    "l2_regularization": 1.0,
+    "class_weight": "balanced",
+    "random_state": 42
+  },
+  "train_rows": 120000,
+  "train_seconds": 5.2
+}

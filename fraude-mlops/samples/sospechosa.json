@@ -1,0 +1,4 @@
+{"monto": 4800000, "monto_promedio_30d": 150000, "hora": 2, "dia_semana": 5, "canal": "BREB",
+ "tipo_comercio": "transferencia_p2p", "ciudad": "Bogota", "dispositivo_nuevo": 1,
+ "intentos_fallidos_login": 3, "distancia_km": 120, "txn_ultimas_24h": 6,
+ "antiguedad_cuenta_dias": 400, "es_internacional": 0}

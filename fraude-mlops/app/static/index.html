@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FraudGuard · Demo</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#18212b; --muted:#5b6673; --line:#dfe3e8;
+          --accent:#2457d6; --ok:#1d7a46; --warn:#b26a00; --bad:#b42318; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#11151a; --card:#1a2028; --ink:#e8ecf1; --muted:#9aa5b1; --line:#2c3440;
+            --accent:#7aa2ff; --ok:#4cc38a; --warn:#f0b44c; --bad:#ff7a6e; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:960px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 20px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  form { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; }
+  label { font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+  input, select { font:inherit; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  .actions { grid-column:1/-1; display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  button { font:inherit; padding:8px 14px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .decision { font-size:30px; font-weight:700; margin:6px 0; }
+  .APROBAR { color:var(--ok); } .REVISAR { color:var(--warn); } .BLOQUEAR { color:var(--bad); }
+  .bar { height:10px; border-radius:5px; background:var(--line); overflow:hidden; margin:8px 0 14px; }
+  .bar > div { height:100%; background:var(--accent); width:0; transition:width .3s; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; font-size:13px; }
+  dt { color:var(--muted); }
+  code { font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>FraudGuard</h1>
+  <p class="sub">Scoring de fraude en tiempo real para transacciones digitales (APP, PSE, Bre-B, POS). Prototipo MLOps sobre AWS ECS Fargate.</p>
+  <div class="grid">
+    <div class="card">
+      <form id="f">
+        <label>Monto (COP)<input name="monto" type="number" value="4800000"></label>
+        <label>Promedio 30 días (COP)<input name="monto_promedio_30d" type="number" value="150000"></label>
+        <label>Canal<select name="canal"><option>APP</option><option>WEB</option><option>PSE</option><option selected>BREB</option><option>POS</option><option>ATM</option></select></label>
+        <label>Tipo<select name="tipo_comercio"><option>ecommerce</option><option>supermercado</option><option selected>transferencia_p2p</option><option>combustible</option><option>entretenimiento</option><option>servicios_publicos</option><option>apuestas</option></select></label>
+        <label>Hora (0-23)<input name="hora" type="number" min="0" max="23" value="2"></label>
+        <label>Día semana (0=lun)<input name="dia_semana" type="number" min="0" max="6" value="5"></label>
+        <label>Ciudad<select name="ciudad"><option selected>Bogota</option><option>Medellin</option><option>Cali</option><option>Barranquilla</option><option>Cartagena</option><option>Bucaramanga</option><option>Otra</option></select></label>
+        <label>Distancia habitual (km)<input name="distancia_km" type="number" value="120"></label>
+        <label>Dispositivo nuevo<select name="dispositivo_nuevo"><option value="0">No</option><option value="1" selected>Sí</option></select></label>
+        <label>Login fallidos<input name="intentos_fallidos_login" type="number" min="0" value="3"></label>
+        <label>Txn últimas 24 h<input name="txn_ultimas_24h" type="number" min="0" value="6"></label>
+        <label>Antigüedad cuenta (días)<input name="antiguedad_cuenta_dias" type="number" min="0" value="400"></label>
+        <label>Internacional<select name="es_internacional"><option value="0" selected>No</option><option value="1">Sí</option></select></label>
+        <div class="actions">
+          <button class="primary" type="submit">Evaluar transacción</button>
+          <button type="button" id="normal">Ejemplo normal</button>
+          <button type="button" id="sosp">Ejemplo sospechoso</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <div style="color:var(--muted);font-size:13px">Decisión</div>
+      <div class="decision" id="dec">—</div>
+      <div style="font-size:13px">Probabilidad de fraude: <b id="prob">—</b></div>
+      <div class="bar"><div id="barfill"></div></div>
+      <dl>
+        <dt>Transacción</dt><dd id="txid">—</dd>
+        <dt>Modelo</dt><dd id="ver">—</dd>
+        <dt>Latencia modelo</dt><dd id="lat">—</dd>
+        <dt>Atendido por</dt><dd id="task">—</dd>
+      </dl>
+      <p style="font-size:12px;color:var(--muted);margin-top:16px">API: <code>POST /predict</code> · Docs: <a href="/docs">/docs</a> · Métricas: <a href="/model">/model</a></p>
+    </div>
+  </div>
+</main>
+<script>
+const f = document.getElementById('f');
+const presets = {
+  normal: {monto:85000, monto_promedio_30d:120000, canal:'POS', tipo_comercio:'supermercado', hora:18, dia_semana:2, ciudad:'Cali', distancia_km:3, dispositivo_nuevo:0, intentos_fallidos_login:0, txn_ultimas_24h:2, antiguedad_cuenta_dias:1500, es_internacional:0},
+  sosp: {monto:4800000, monto_promedio_30d:150000, canal:'BREB', tipo_comercio:'transferencia_p2p', hora:2, dia_semana:5, ciudad:'Bogota', distancia_km:120, dispositivo_nuevo:1, intentos_fallidos_login:3, txn_ultimas_24h:6, antiguedad_cuenta_dias:400, es_internacional:0}
+};
+function fill(p){ for (const [k,v] of Object.entries(p)) f.elements[k].value = v; }
+document.getElementById('normal').onclick = () => { fill(presets.normal); f.requestSubmit(); };
+document.getElementById('sosp').onclick = () => { fill(presets.sosp); f.requestSubmit(); };
+const nums = new Set(['monto','monto_promedio_30d','hora','dia_semana','distancia_km','dispositivo_nuevo','intentos_fallidos_login','txn_ultimas_24h','antiguedad_cuenta_dias','es_internacional']);
+f.onsubmit = async (e) => {
+  e.preventDefault();
+  const body = {};
+  for (const el of f.elements) if (el.name) body[el.name] = nums.has(el.name) ? Number(el.value) : el.value;
+  try {
+    const r = await fetch('/predict', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) throw new Error(JSON.stringify(d.detail || d));
+    const dec = document.getElementById('dec');
+    dec.textContent = d.decision; dec.className = 'decision ' + d.decision;
+    document.getElementById('prob').textContent = (d.fraud_probability*100).toFixed(1) + '%';
+    document.getElementById('barfill').style.width = (d.fraud_probability*100) + '%';
+    document.getElementById('txid').textContent = d.transaction_id;
+    document.getElementById('ver').textContent = d.model_version;
+    document.getElementById('lat').textContent = d.latency_ms + ' ms';
+    const h = await (await fetch('/health')).json();
+    document.getElementById('task').textContent = h.task;
+  } catch (err) { document.getElementById('dec').textContent = 'Error'; console.error(err); alert(err.message); }
+};
+</script>
+</body>
+</html>

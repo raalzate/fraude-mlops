@@ -1,0 +1,10 @@
+# Runtime (imagen Docker: API + entrenamiento + monitoreo)
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.13.5
+scikit-learn==1.9.1
+pandas==3.0.5
+numpy==2.5.3
+joblib==1.6.0
+PyYAML==6.0.3
+boto3==1.44.13
