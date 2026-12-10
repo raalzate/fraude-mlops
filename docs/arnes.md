@@ -18,6 +18,7 @@ y CI (`.github/workflows/ci.yml`).
 | docs link-check | `node scripts/docs-linkcheck.mjs` | un puntero roto manda al agente a leer un archivo que no existe |
 | convention lint | `node scripts/repo-lint.mjs` | las reglas de este repo que ningún compilador ve |
 | artifacts in place | `node scripts/artifacts-check.mjs` | un plan suelto en el repo cuando el trabajo vive en el gestor |
+| github plan | `node scripts/github-plan.mjs check` | una issue sin milestone o un label que GitHub descarta en silencio ([github.md](github.md)) |
 | ruff | `node scripts/en-app.mjs ruff check .` | imports muertos, nombres indefinidos y sentencias mal formadas que sólo explotan en runtime o en la tarea Fargate |
 | pytest | `node scripts/en-app.mjs python -m pytest -q` | comportamiento: features sin NaN, generador, drift sobre el lote de producción y `/predict` con el champion real |
 | infra (pulumi mocks) | `node scripts/en-app.mjs --dir infra venv-python -m pytest -q test_infra.py` | la infraestructura AWS sin `pulumi up`; OMITIDA sin `proyect/infra/venv` |

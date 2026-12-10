@@ -1,0 +1,41 @@
+name: Feature (ruta SDD)
+description: Superficie nueva — endpoint, variable del modelo, job, formato. La spec vive acá.
+title: "[sdd] <feature> — <título>"
+labels: ["sdd:feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Una feature = una issue madre. Las tareas se abren con
+        `node scripts/sdd-github.mjs tasks <#esta> <tasks.md>`. **Asigná un milestone**: ninguna feature nace fuera del plan.
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema
+      description: Qué duele hoy y a quién (analista de fraude, cliente, operación).
+    validations:
+      required: true
+  - type: textarea
+    id: historias
+    attributes:
+      label: Historias de usuario
+      description: "Como <rol>, quiero <capacidad>, para <beneficio>. Con escenarios Dado / Cuando / Entonces."
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Uno por línea con `- [ ]`. Cada uno tiene que poder verificarse con un comando.
+      value: |
+        - [ ]
+        - [ ] `node scripts/gate.mjs` verde
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options: [modelo (src/), API (app/), monitor, infra, arnés, docs]
+    validations:
+      required: true

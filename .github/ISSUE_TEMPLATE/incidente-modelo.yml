@@ -1,0 +1,40 @@
+name: Incidente del modelo
+description: Drift, caída de métricas o decisiones erradas del modelo en producción.
+title: "modelo: <qué se degradó> — <versión del champion>"
+labels: ["incidente-modelo", "area:modelo"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versión del champion
+      description: La que devuelve GET /model (p. ej. v20261128-151945).
+    validations:
+      required: true
+  - type: dropdown
+    id: senal
+    attributes:
+      label: Señal que lo detectó
+      options:
+        - Alarma de drift (PSI > umbral)
+        - Caída de PR-AUC / recall al reentrenar
+        - Reclamo de un cliente / analista
+        - Pico de BLOQUEAR en el dashboard
+    validations:
+      required: true
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: Evidencia
+      description: PSI por variable, métricas, enlace al reporte de drift. Sin datos personales.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      value: |
+        - [ ] Causa identificada (variable, canal, ventana)
+        - [ ] Gotcha en docs/gotchas.md con Síntoma / Causa / Regla / Mecanismo
+        - [ ] `node scripts/gate.mjs` verde
+    validations:
+      required: true

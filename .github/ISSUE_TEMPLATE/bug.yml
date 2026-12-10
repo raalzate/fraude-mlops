@@ -1,0 +1,33 @@
+name: Bug
+description: Algo que ya existía dejó de funcionar. Primero un test rojo que lo reproduzca.
+title: "fix(<área>): <síntoma>"
+labels: ["bug"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema
+      description: El síntoma observable (request, respuesta, log, métrica).
+    validations:
+      required: true
+  - type: textarea
+    id: reproduccion
+    attributes:
+      label: Cómo reproducirlo
+      description: Comando o payload. Sin datos reales (Ley 1581 de 2012).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: causa
+    attributes:
+      label: Causa raíz (si se conoce)
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      value: |
+        - [ ] Test rojo que reproduce el síntoma en `proyect/tests/`
+        - [ ] `node scripts/gate.mjs` verde
+    validations:
+      required: true

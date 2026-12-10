@@ -54,6 +54,15 @@
         "why": "un plan suelto en el repo cuando el trabajo vive en el gestor parte el registro en dos"
       },
       {
+        "name": "github plan",
+        "command": [
+          "node",
+          "scripts/github-plan.mjs",
+          "check"
+        ],
+        "why": "el plan de trabajo (.github/plan.json + plantillas de issue) se valida sin red: una issue sin milestone o un label que GitHub descarta en silencio no los ve ninguna otra señal"
+      },
+      {
         "name": "worktrees out of sight",
         "command": [
           "node",
@@ -448,7 +457,18 @@
     "$comment": "La tarea declarada: `node scripts/task.mjs start <ítem>` → alcance (`scope … --why`) y criterios con evidencia (`evidence <n> -- <comando>`). `protected-paths` frena editar fuera del alcance y la señal «task» del gate re-ejecuta la evidencia. `criteriaCommand`: el comando de TU gestor que imprime el ítem (`{issue}`), p. ej. [\"gh\",\"issue\",\"view\",\"{issue}\",\"--json\",\"body\",\"-q\",\".body\"]; vacío = los criterios se cargan a mano. Sin tarea activa, nada cambia.",
     "file": ".git/harness-task.json",
     "log": ".git/harness-tasks.log",
-    "criteriaCommand": [],
+    "criteriaCommand": [
+      "gh",
+      "issue",
+      "view",
+      "{issue}",
+      "--repo",
+      "raalzate/fraude-mlops",
+      "--json",
+      "body",
+      "-q",
+      ".body"
+    ],
     "criterionPattern": "^\\s*[-*]\\s+\\[[ xX]\\]\\s+(.+)$",
     "trivialEvidence": [
       "^(true|:|exit 0|exit)$",
@@ -565,6 +585,17 @@
   "sdd": {
     "$comment": "`phases` son las skills del kit SDD que tienen que estar instaladas (en CI se reporta omitido, nunca «pasó»). Sin kit, dejá `phases: []`: el valor está en `routes`, que pone el criterio delante del agente antes de que edite.",
     "kit": "ninguno",
+    "github": {
+      "$comment": "La ruta SDD en GitHub (scripts/sdd-github.mjs, portado de emma-desktop): issue madre con la spec + una issue por tarea, SIEMPRE con milestone. Los labels y milestones base los declara .github/plan.json (scripts/github-plan.mjs). Todo subcomando toca red: NO es señal del gate; la validación offline del plan sí lo es.",
+      "repo": "raalzate/fraude-mlops",
+      "featureLabel": "sdd:feature",
+      "taskLabel": "sdd:task",
+      "featureLabelPrefix": "feature:",
+      "labelColor": "5319E7",
+      "gotchaLabel": "gotcha",
+      "adrLabel": "adr",
+      "decisionsDir": "docs/decisions"
+    },
     "skillRoots": [
       "~/.claude/skills",
       ".claude/skills"

@@ -12,6 +12,8 @@
 - Cómo está montado (hooks, subagentes, comandos, rutas protegidas): `docs/arnes.md`.
 - Antes de escribir código: ¿ya existe la abstracción? S3/disco va por `proyect/src/storage.py`;
   features por `proyect/src/features.py`; clientes boto3 de la API por `aws()` en `proyect/app/main.py`.
+- El trabajo vive en GitHub: milestone por release, issue con criterios, PR que la cierra
+  (`docs/github.md`). Ninguna issue sin milestone; el plan base es `.github/plan.json`.
 - Trabajo de tamaño feature → ruta SDD (`docs/sdd.md`). Saltarla se **declara** en una línea;
   no se omite en silencio.
 - Un incidente que costó tiempo termina en `/lesson`: mecanismo más fuerte disponible
