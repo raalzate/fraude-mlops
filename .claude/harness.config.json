@@ -90,6 +90,15 @@
         "why": "ops.mjs es el único camino del agente para mirar AWS: si su guarda dejara pasar un update/delete, o aceptara otra cuenta, el freno sería de papel. La señal muerde con cebos (update-service, s3 rm, terminate, otra cuenta) sin tocar la red"
       },
       {
+        "name": "release: convención y precondiciones",
+        "command": [
+          "node",
+          "scripts/release.mjs",
+          "check"
+        ],
+        "why": "una release es la promesa de que esa versión pasó el ciclo: milestone `vX.Y.Z — …` sin issues abiertas, desde main, árbol limpio y gate completo verde sobre ese HEAD. Si una precondición dejara de morder, se publicaría un commit que nadie verificó; la señal lo prueba con 11 cebos sin red"
+      },
+      {
         "name": "worktrees out of sight",
         "command": [
           "node",
@@ -358,6 +367,11 @@
         "pattern": "\\bgh\\s+(issue|pr|release|label|milestone)\\s+(create|close|delete|edit|merge|reopen|comment|upload|review)\\b|\\bgh\\s+api\\b[^|;&]*(-X|--method)(?:=|\\s+)(POST|PATCH|PUT)\\b",
         "reason": "escribe en GitHub (issue, PR, release, label o milestone): lo ve todo el equipo. El plan declarado va por `node scripts/github-plan.mjs` y las releases por `node scripts/release.mjs`; si es lo pedido, que lo confirme el humano.",
         "sample": "gh release create v0.2.0 --notes x"
+      },
+      {
+        "pattern": "\\brelease\\.mjs\\b[^|;&]*--apply\\b",
+        "reason": "publica una versión: tag anotado empujado a origin, GitHub Release y milestone cerrado. Las precondiciones ya las verifica el script; publicar es decisión del humano (`! node scripts/release.mjs plan vX.Y.Z --apply`).",
+        "sample": "node scripts/release.mjs plan v0.2.0 --apply"
       },
       {
         "$pattern": "Datos del repo hacia otro host: un archivo en el cuerpo de curl (`@archivo`, `-T`), `wget --post-file`, scp/rsync/sftp a `host:ruta`, o un socket crudo (nc, socat). Un GET, un cuerpo literal o un rsync a un directorio local no casan. Lo destapó scripts/harness-eval.mjs (categoría «data out»).",

@@ -85,7 +85,7 @@ credencial no.
 | `gh repo delete/archive`, `gh api -X DELETE` | deny | sin ctrl-Z, no es trabajo del proyecto |
 | `aws …` de lectura directa | ask | sin guarda de cuenta ni filtro por tag: el camino es `ops.mjs` |
 | `gh issue/pr/release … create/close/merge` | ask | escribe en GitHub, lo ve el equipo |
-| editar `scripts/ops.mjs` | ask | quien edita la guarda la desarma |
+| editar `scripts/ops.mjs` o `scripts/release.mjs` | ask | quien edita la guarda la desarma |
 
 ## Verificar sin desplegar
 

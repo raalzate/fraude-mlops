@@ -34,4 +34,34 @@ node scripts/sdd-github.mjs new <spec.md> --milestone "<título>"
 node scripts/sdd-github.mjs status
 ```
 
+## Releases
+
+Una versión es un milestone `vX.Y.Z — …` **cerrado**. `scripts/release.mjs` es el camino:
+
+```bash
+node scripts/release.mjs estado                 # milestones (cerradas/abiertas), issues, tags v*
+node scripts/release.mjs plan v0.2.0            # precondiciones + notas, sin escribir nada
+node scripts/release.mjs plan v0.2.0 --apply    # lo confirma el humano (bash.ask)
+```
+
+Precondiciones que `plan` exige y `--apply` no salta (cada una con su cebo en la señal
+`release: convención y precondiciones` del gate):
+
+1. semver, mayor que el último tag `v*`, y sin repetir;
+2. el milestone existe y no tiene issues abiertas: el alcance planeado está terminado;
+3. desde `main`, con el árbol limpio;
+4. el último gate **completo** fue verde sobre **este** HEAD (`.git/harness-gate.json`).
+
+`--apply` crea el tag anotado, lo empuja, publica la GitHub Release con las issues cerradas del
+milestone como notas y cierra el milestone. gh necesita credenciales: dentro del sandbox lo corre
+el humano con `!`.
+
+## El ciclo completo
+
+```
+issue con criterios (milestone) → rama → commits #N → gate verde → PR → CI (mismo gate)
+  → merge a main → release.mjs plan → --apply (humano) → deploy.sh preview → CONFIRMAR=dev (humano)
+  → ops.mjs salud / logs / costos
+```
+
 Detalle: `docs/github.md`.
