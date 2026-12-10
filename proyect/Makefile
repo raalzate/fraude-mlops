@@ -12,10 +12,11 @@ api:
 	uvicorn app.main:app --reload --port 8000
 docker:
 	docker build -t fraudguard . && docker run --rm -p 8000:8000 -v $$PWD/models:/app/models fraudguard
+# La infraestructura es OTRO proyecto (../infra): desde acá sólo se delega.
 deploy:
-	bash deploy.sh
+	bash ../infra/deploy.sh
 destroy:
-	cd infra && pulumi destroy --yes
+	bash ../infra/deploy.sh destroy
 # El arnés vive en la raíz del repo (un nivel arriba): mismo gate que corre CI
 gate:
 	cd .. && node scripts/gate.mjs

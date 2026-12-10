@@ -22,10 +22,12 @@ y CI (`.github/workflows/ci.yml`).
 | wiki | `node scripts/wiki-sync.mjs check` | un `[[Enlace]]` sin página, una página huérfana o una ruta del código que ya no existe (fuente en `wiki/`) |
 | ruff | `node scripts/en-app.mjs ruff check .` | imports muertos, nombres indefinidos y sentencias mal formadas que sólo explotan en runtime o en la tarea Fargate |
 | pytest | `node scripts/en-app.mjs python -m pytest -q` | comportamiento: features sin NaN, generador, drift sobre el lote de producción y `/predict` con el champion real |
-| infra (pulumi mocks) | `node scripts/en-app.mjs --dir infra venv-python -m pytest -q test_infra.py` | la infraestructura AWS sin `pulumi up`; OMITIDA sin `proyect/infra/venv` |
+| infra: ruff | `node scripts/en-app.mjs --proyecto infra ruff check .` | errores del programa Pulumi: la señal ruff de la app no ve `infra/` |
+| infra: pulumi mocks | `node scripts/en-app.mjs --proyecto infra venv-python -m pytest -q test_infra.py` | la infraestructura AWS sin `pulumi up` y el contrato entre proyectos; OMITIDA sin `infra/venv` |
 
-El código vive en `proyect/`; el gate lanza las señales desde la raíz y sin shell, por eso
-las del stack pasan por `scripts/en-app.mjs`, que fija el directorio y resuelve el intérprete.
+El repo tiene **dos proyectos**: la app en `proyect/` y la IaC en `infra/`. El gate lanza las
+señales desde la raíz y sin shell, por eso las de cada stack pasan por `scripts/en-app.mjs`
+(`--proyecto infra` para la IaC), que fija el directorio y resuelve el intérprete.
 
 Una señal **omitida** no es verde, y el modo `fast` tampoco es entregable: omite las señales lentas.
 
@@ -60,11 +62,12 @@ frenos.
 | Regla | Qué protege | Cicatriz |
 |---|---|---|
 | PUREZA `proyect/src` | `src/` no importa API, nube ni Pulumi (boto3 sólo en `storage.py`) | el entrenamiento y los tests corren offline |
+| PUREZA `infra` | la IaC no importa código de la app (`src`, `app`, `monitor`, sklearn, pandas) | dos proyectos con contrato por directorio |
 | DEPS `requirements.txt` | Pulumi, pytest y mlflow no entran a la imagen Docker | imagen de producción mínima |
 | FUENTEUNICA `UMBRALES` | los umbrales de decisión se leen de `config.yml` | API y entrenamiento evalúan con los mismos cortes |
 | INVARIANTE `Dockerfile` | `--timeout-keep-alive 75` y `USER appuser` | 502 intermitentes del ALB |
 | INVARIANTE `proyect/app/main.py` | caché de clientes boto3 | 14 → 58 req/s en la prueba de carga |
-| INVARIANTE `deploy.sh` | `docker image prune -af` tras publicar | disco lleno en CloudShell |
+| INVARIANTE `infra/deploy.sh` | `docker image prune -af` tras publicar | disco lleno en CloudShell |
 | PATRON `BOTO3_POR_REQUEST` | ningún `boto3.client(` suelto en la API | misma de la caché |
 | PATRON `EXCEPT_DESNUDO` | nada de `except:` en código de la imagen | tareas Fargate que fallan sin motivo |
 
@@ -75,7 +78,7 @@ frenos.
   modelo peor puede quedar registrado si nadie mira `metrics.json`.
 - Que los **umbrales** de `proyect/config.yml` (revisar 0,60 / bloquear 0,90) sigan siendo
   los correctos para el negocio: lo decide el humano.
-- El **despliegue real** en AWS (`proyect/deploy.sh`): costo, permisos IAM y alarmas sólo se
+- El **despliegue real** en AWS (`infra/deploy.sh`): costo, permisos IAM y alarmas sólo se
   ven con `pulumi up`; los mocks de infra cubren la forma, no el comportamiento en la nube.
 - Tipos: no hay `mypy` en el gate todavía (deuda en `STATUS.md`).
 

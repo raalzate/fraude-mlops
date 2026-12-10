@@ -36,5 +36,6 @@ Cada etapa es un commit con su tag (`git checkout etapa-N-…`):
 | `etapa-2-arnes-base` | constitución, gate, hooks, CI |
 | `etapa-3-github` | milestones, labels e issues como plan verificado |
 | `etapa-4-wiki` | esta wiki, versionada en `wiki/` y verificada por el gate |
+| `etapa-5-infra-proyecto` | la IaC pasa a ser un proyecto propio (`infra/`), con su señal y su PUREZA |
 
 El detalle de cada señal y cada hook: `docs/arnes.md`. Ver [[Trabajo en GitHub]] y [[Estado del proyecto]].

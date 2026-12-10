@@ -9,7 +9,8 @@ __pycache__/
 
 # Derivados del proyecto
 proyect/reports/
-proyect/infra/venv
+infra/venv
+infra/.pytest_cache/
 mlruns/
 
 .DS_Store

@@ -2,7 +2,7 @@
 # Ejecuta bajo demanda una tarea Fargate del ciclo MLOps: train | drift
 set -euo pipefail
 JOB="${1:?uso: run_job.sh train|drift}"
-cd "$(dirname "$0")/../infra"
+cd "$(dirname "$0")/.."   # infra/: donde vive el stack de Pulumi
 export PATH="/tmp/pulumi/bin:$PATH" PULUMI_HOME="${PULUMI_HOME:-/tmp/pulumi-home}" \
        PULUMI_CONFIG_PASSPHRASE="${PULUMI_CONFIG_PASSPHRASE:-}"
 CLUSTER=$(pulumi stack output cluster)

@@ -4,7 +4,7 @@
  *
  *   node scripts/en-app.mjs ruff check .
  *   node scripts/en-app.mjs python -m pytest -q
- *   node scripts/en-app.mjs --dir infra venv-python -m pytest -q test_infra.py
+ *   node scripts/en-app.mjs --proyecto infra venv-python -m pytest -q test_infra.py
  *
  * Por qué existe: el gate lanza cada señal desde la raíz del repo y sin shell (portable a
  * Windows), pero el código vive en `proyect/` y sus tests leen `config.yml` y `data/`
@@ -24,7 +24,12 @@ const WIN = process.platform === "win32";
 
 let args = process.argv.slice(2);
 let cwd = APP;
-if (args[0] === "--dir") {
+// El repo tiene DOS proyectos (la app en `proyect/` y la IaC en `infra/`): `--proyecto <dir>`
+// fija el directorio relativo a la raíz; sin él, el default sigue siendo la app.
+if (args[0] === "--proyecto") {
+  cwd = path.join(RAIZ, args[1] ?? "");
+  args = args.slice(2);
+} else if (args[0] === "--dir") {
   cwd = path.join(APP, args[1] ?? "");
   args = args.slice(2);
 }

@@ -31,7 +31,7 @@ Mecanismo: regla INVARIANTE sobre `proyect/app/main.py` + patrón `BOTO3_POR_REQ
 Síntoma: `pulumi up` falla al construir la imagen Docker en CloudShell en el segundo despliegue.
 Causa:   CloudShell tiene ~16 GB; las capas de la imagen quedan en disco después de publicarla en ECR.
 Regla:   `deploy.sh` libera imágenes y caché de build después de `pulumi up`.
-Mecanismo: regla INVARIANTE sobre `proyect/deploy.sh` (`node scripts/repo-lint.mjs`).
+Mecanismo: regla INVARIANTE sobre `infra/deploy.sh` (`node scripts/repo-lint.mjs`).
 
 ### GOTCHA: las señales del stack no encuentran `config.yml`
 

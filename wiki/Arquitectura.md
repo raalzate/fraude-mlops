@@ -25,7 +25,7 @@ Scheduler ─► Fargate job ─► entrenamiento semanal → S3 (versión nueva
 | `proyect/src/` | features, entrenamiento, storage | **PUREZA**: no importa FastAPI, Pulumi ni boto3 (salvo `storage.py`) |
 | `proyect/app/` | API FastAPI | **PATRON** `BOTO3_POR_REQUEST`: clientes boto3 sólo por `aws()` (caché) |
 | `proyect/monitor/` | PSI, reporte, alerta | depende de `src/`, nunca al revés |
-| `proyect/infra/` | Pulumi | sus dependencias no entran a la imagen (**DEPS**) |
+| `infra/` (otro proyecto) | Pulumi | no importa la app (**PUREZA** `infra`); la app no instala Pulumi (**DEPS**) |
 
 `proyect/src/storage.py` es el único adaptador a la nube: con `BUCKET` escribe en S3, sin él en disco
 local. Esa decisión es la que hace posible el principio **P4 — offline primero**.

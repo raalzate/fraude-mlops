@@ -26,7 +26,10 @@ max_tasks = cfg.get_int("maxCount") or 6
 region = aws.get_region().region
 account = aws.get_caller_identity().account_id
 METRICS_NS = "FraudGuard"
-ROOT = Path(__file__).resolve().parent.parent
+# Contrato entre los dos proyectos del repo: la infra sólo conoce el DIRECTORIO de la app
+# (su Dockerfile, data/ y models/ para el bootstrap), nunca importa su código. Configurable
+# con `pulumi config set appDir <ruta>` por si la app vive en otro repo.
+ROOT = Path(cfg.get("appDir") or Path(__file__).resolve().parent.parent / "proyect").resolve()
 tags = {"Project": "FraudGuard", "Course": "Univalle-MLOps", "ManagedBy": "Pulumi"}
 
 # --------------------------------------------------------------------------- S3

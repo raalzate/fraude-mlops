@@ -11,7 +11,8 @@
     "changedCommand": "node scripts/gate.mjs changed",
     "marker": ".git/gate-dirty",
     "codeGlobs": [
-      "proyect/"
+      "proyect/",
+      "infra/"
     ],
     "$codeExtensions": "Qué extensión cuenta como CÓDIGO: con eso `post-edit-check` decide si marca el gate y corre el lint del archivo tocado. Si el instalador aplicó un perfil de stack, esta lista ya viene bien; si la dejás vacía, el hook usa un superconjunto agnóstico (todos los lenguajes que conoce).",
     "codeExtensions": [
@@ -131,11 +132,24 @@
         "why": "comportamiento: features sin NaN, generador con tasa de fraude razonable, drift detectado en el lote de producción y la API /predict decidiendo APROBAR/REVISAR/BLOQUEAR con el modelo champion real; ruff no ejecuta nada"
       },
       {
-        "name": "infra (pulumi mocks)",
+        "name": "infra: ruff",
         "command": [
           "node",
           "scripts/en-app.mjs",
-          "--dir",
+          "--proyecto",
+          "infra",
+          "ruff",
+          "check",
+          "."
+        ],
+        "why": "infra/ es OTRO proyecto con su propio árbol: la señal ruff de la app corre en proyect/ y no lo ve. Un nombre indefinido en __main__.py explota recién en `pulumi up`"
+      },
+      {
+        "name": "infra: pulumi mocks",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "--proyecto",
           "infra",
           "venv-python",
           "-m",
@@ -143,8 +157,8 @@
           "-q",
           "test_infra.py"
         ],
-        "skipIfMissing": "proyect/infra/venv",
-        "why": "la infraestructura AWS (ALB, Fargate, S3, DynamoDB, SNS) sólo se ve en `pulumi up`, que cuesta dinero y minutos; los mocks de Pulumi la verifican offline. OMITIDA sin el venv de infra (lo crea deploy.sh) — omitido no es verde"
+        "skipIfMissing": "infra/venv",
+        "why": "la infraestructura AWS (ALB, Fargate, S3, DynamoDB, SNS) sólo se ve en `pulumi up`, que cuesta dinero y minutos; los mocks de Pulumi la verifican offline. OMITIDA sin `infra/venv` (python3 -m venv infra/venv && infra/venv/bin/pip install -r infra/requirements-dev.txt) — omitido no es verde"
       }
     ]
   },
@@ -203,11 +217,11 @@
       "reason": "datos sintéticos generados por `python data/generate_data.py` (semilla fija). Se regeneran, no se editan: un CSV tocado a mano rompe la reproducibilidad del entrenamiento y del drift."
     },
     {
-      "pattern": "^proyect/infra/Pulumi\\.[^/]+\\.yaml$",
+      "pattern": "^infra/Pulumi\\.[^/]+\\.yaml$",
       "reason": "configuración de un stack de Pulumi (región, correo de alertas, secretos cifrados): la escribe `pulumi config set` desde deploy.sh, no el agente."
     },
     {
-      "pattern": "^proyect/(reports|\\.pytest_cache|infra/venv)/|(^|/)__pycache__/",
+      "pattern": "^proyect/(reports|\\.pytest_cache)/|^infra/(venv|\\.pytest_cache)/|(^|/)__pycache__/",
       "reason": "derivados: reportes de drift, cachés y el venv de infra se regeneran."
     }
   ],
@@ -340,6 +354,19 @@
         "proyect/src/storage.py"
       ],
       "reason": "src/ es el núcleo compartido por los tres roles de la imagen (API, entrenamiento, drift): features, entrenamiento y storage. Las dependencias van app/monitor → src, nunca al revés; y boto3 sólo entra por storage.py (el adaptador con fallback local). Si src importa la API o la nube, el entrenamiento deja de correr offline."
+    },
+    {
+      "dir": "infra",
+      "forbiddenImports": [
+        "src",
+        "app",
+        "monitor",
+        "data",
+        "fastapi",
+        "sklearn",
+        "pandas"
+      ],
+      "reason": "infra/ es OTRO proyecto: su contrato con la app es el directorio (Dockerfile, data/, models/ como archivos), no el código. Si la IaC importa la app, un `pulumi up` necesita el stack de ML instalado y un cambio en src/ rompe el despliegue sin tocar infra."
     }
   ],
   "$purityImportSyntax": "Cómo se escribe «importar X» en este stack, como plantillas con `{mod}`. Ausente = el lint usa el superconjunto agnóstico (JS, Python, Java, C#, Rust, C/C++). Angostarlo por repo es opcional; ensancharlo NO se hace editando código.",
@@ -392,7 +419,7 @@
       "reason": "caché de clientes boto3: crearlos por request costaba ~100 ms de CPU y limitaba la API a 14 req/s; reutilizados, 58 req/s (prueba de carga 28-nov-2026)."
     },
     {
-      "file": "proyect/deploy.sh",
+      "file": "infra/deploy.sh",
       "required": [
         "docker image prune -af"
       ],
@@ -453,7 +480,8 @@
     "$ignoreFiles": "Documentos cuyas rutas son EJEMPLOS y no punteros. La guía de fondo (`docs/buenas-practicas.md`) es agnóstica: cita `docs/decisions/`, `src/lib/…` y otras rutas que este repo puede no tener.",
     "ignoreFiles": [
       "docs/buenas-practicas.md",
-      "proyect/README.md"
+      "proyect/README.md",
+      "infra/README.md"
     ],
     "externalPaths": []
   },
@@ -782,7 +810,7 @@
   },
   "commitMsg": {
     "$comment": "Qué commits piden registro. La documentación no: ES el registro, no el cambio. `escapeLine` exige motivo — un `no-issue:` pelado sería la misma omisión con otro nombre.",
-    "codePattern": "^proyect/(src|app|monitor|data|infra|scripts|tests)/|^proyect/(Dockerfile|deploy\\.sh|config\\.yml|requirements[^/]*\\.txt)$",
+    "codePattern": "^proyect/(src|app|monitor|data|scripts|tests)/|^proyect/(Dockerfile|config\\.yml|requirements[^/]*\\.txt)$|^infra/",
     "ignoreExtensions": [
       ".md",
       ".png",
@@ -1076,7 +1104,7 @@
         "description": "AWS (us-east-2 por defecto): Pulumi construye la imagen, la publica en ECR y crea ALB + Fargate + S3 + DynamoDB + SNS. Estado de Pulumi en S3.",
         "command": [
           "bash",
-          "proyect/deploy.sh"
+          "infra/deploy.sh"
         ],
         "approval": "human",
         "branch": "main",

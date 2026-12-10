@@ -35,6 +35,10 @@ entrenamiento, drift y tests no dependan de AWS.
 Una sola imagen Docker con tres roles (API FastAPI, entrenamiento semanal y monitoreo de drift
 diario) que comparten `src/`; Pulumi crea ALB + ECS Fargate + S3 + DynamoDB + SNS + CloudWatch.
 
+**Dos proyectos, un gate**: la app (`proyect/`) y la infraestructura (`infra/`). Su único
+contrato es el directorio de la app (Dockerfile, `data/`, `models/`): `infra/` no importa código de
+la app (PUREZA `infra`) y la app no instala Pulumi (DEPS). Decisión: `docs/decisions/0001-infra-proyecto-propio.md`.
+
 ```
 proyect/                 el proyecto Python (todo comando del stack corre desde acá)
   src/                   núcleo compartido: features, entrenamiento, storage (S3 | disco)
@@ -42,9 +46,8 @@ proyect/                 el proyecto Python (todo comando del stack corre desde 
   monitor/               PSI por variable, reporte HTML, métrica y alerta de drift
   data/                  generador de transacciones sintéticas + CSV generados
   models/                registro versionado de modelos (lo escribe src.train)
-  infra/                 IaC en Pulumi (Python) + test con mocks
-  scripts/               lanzar jobs Fargate y prueba de carga
-  deploy.sh              despliegue desde AWS CloudShell
+  scripts/               prueba de carga
+infra/                   el OTRO proyecto: IaC en Pulumi (Python) + mocks, deploy.sh, run_job.sh
 scripts/, .claude/, .githooks/   el arnés (node)
 ```
 

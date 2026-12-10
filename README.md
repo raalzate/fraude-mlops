@@ -10,7 +10,8 @@ La documentación completa (contexto, arquitectura, ciclo MLOps, operación y ar
 
 | Ruta | Qué es |
 |---|---|
-| [`proyect/`](proyect/README.md) | el producto: API, entrenamiento, drift, datos sintéticos |
+| [`proyect/`](proyect/README.md) | proyecto 1 — el producto: API, entrenamiento, drift, datos sintéticos |
+| [`infra/`](infra/README.md) | proyecto 2 — la infraestructura como código (Pulumi), despliegue y jobs |
 | [`wiki/`](wiki/Home.md) | la documentación del proyecto (se publica en la wiki de GitHub) |
 | [`CONSTITUTION.md`](CONSTITUTION.md) · [`CLAUDE.md`](CLAUDE.md) | los principios y la guía del agente |
 | [`docs/`](docs/arnes.md) | cómo está montado el arnés |

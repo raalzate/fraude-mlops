@@ -7,7 +7,8 @@
 # destruir la infraestructura desde otra sesión de CloudShell.
 set -euo pipefail
 cd "$(dirname "$0")"
-ROOT="$PWD"
+INFRA="$PWD"                 # este proyecto: Pulumi
+APP="$(cd ../proyect && pwd)" # el otro proyecto: la imagen que se despliega (Pulumi la construye)
 
 REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-2}}"
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
@@ -50,11 +51,10 @@ if [ ! -x /tmp/fg-venv/bin/python ]; then
   echo "==> Creando entorno Python"
   python3 -m venv /tmp/fg-venv
   /tmp/fg-venv/bin/pip install -q --upgrade pip
-  /tmp/fg-venv/bin/pip install -q -r infra/requirements.txt
+  /tmp/fg-venv/bin/pip install -q -r requirements.txt
 fi
-ln -sfn /tmp/fg-venv infra/venv
+[ -d venv ] && [ ! -L venv ] || ln -sfn /tmp/fg-venv venv   # no pisa un venv local real
 
-cd infra
 pulumi stack select "$STACK" --create >/dev/null
 pulumi config set aws:region "$REGION" >/dev/null
 [ -n "${ALERT_EMAIL:-}" ] && pulumi config set alertEmail "$ALERT_EMAIL" >/dev/null
@@ -77,9 +77,9 @@ for i in $(seq 1 40); do
   sleep 10
 done
 curl -s "$URL/health"; echo
-curl -s -X POST "$URL/predict" -H 'Content-Type: application/json' -d @"$ROOT/samples/sospechosa.json"; echo
+curl -s -X POST "$URL/predict" -H 'Content-Type: application/json' -d @"$APP/samples/sospechosa.json"; echo
 echo
 echo "API:        $URL      (demo web en /, documentación en /docs)"
 echo "Dashboard:  $(pulumi stack output dashboard_url)"
-echo "Reentrenar: bash $ROOT/scripts/run_job.sh train"
-echo "Drift:      bash $ROOT/scripts/run_job.sh drift"
+echo "Reentrenar: bash $INFRA/scripts/run_job.sh train"
+echo "Drift:      bash $INFRA/scripts/run_job.sh drift"

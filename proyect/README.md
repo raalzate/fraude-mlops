@@ -30,9 +30,10 @@ Pulumi (IaC) ─► construye la imagen Docker, la publica en ECR y crea todo lo
 | `src/train.py` | Entrenamiento, evaluación, registro versionado y promoción champion/challenger |
 | `app/main.py` | API FastAPI (`/predict`, `/predict/batch`, `/health`, `/model`) + demo web |
 | `monitor/drift.py` | PSI por variable, reporte HTML en S3, métrica y alerta de drift |
-| `infra/__main__.py` | Infraestructura AWS completa en Pulumi (Python) |
-| `deploy.sh` | Despliegue desde AWS CloudShell (estado de Pulumi en S3) |
-| `scripts/` | Lanzar jobs bajo demanda y prueba de carga |
+| `scripts/load_test.py` | Prueba de carga contra la API desplegada |
+
+La infraestructura como código (Pulumi), `deploy.sh` y `run_job.sh` viven en el proyecto
+hermano `../infra/` (ver su README): este proyecto sólo le entrega el `Dockerfile`, `data/` y `models/`.
 
 ## Uso local
 
@@ -46,7 +47,7 @@ make drift               # reporte en reports/latest.html
 ## Despliegue en AWS (CloudShell)
 
 ```bash
-unzip fraudguard.zip && cd proyect
+unzip fraudguard.zip && cd infra
 ALERT_EMAIL=tu@correo.com bash deploy.sh    # ~8-10 min; confirma la suscripción SNS en el correo
 bash scripts/run_job.sh train               # reentrenamiento bajo demanda
 bash scripts/run_job.sh drift               # monitoreo bajo demanda

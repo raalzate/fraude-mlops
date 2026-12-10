@@ -65,3 +65,11 @@ def test_tasks_not_public_directly():
     def check(ingress):
         assert all(not r.get("cidr_blocks") for r in ingress)
     return infra.task_sg.ingress.apply(check)
+
+
+def test_contrato_entre_proyectos():
+    # La infra sólo conoce el DIRECTORIO de la app (Dockerfile, data/, models/), nunca su código:
+    # si la app se mueve o pierde el Dockerfile, esto falla acá y no a mitad de un `pulumi up`.
+    assert (infra.ROOT / "Dockerfile").is_file()
+    assert infra.ROOT.name == "proyect"
+    assert any(infra.ROOT.joinpath("models").rglob("model.joblib"))
