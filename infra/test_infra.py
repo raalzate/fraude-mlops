@@ -2,8 +2,12 @@
 import pulumi
 
 
+RECURSOS = []  # (tipo, nombre, inputs) de cada recurso que el programa declara
+
+
 class Mocks(pulumi.runtime.Mocks):
     def new_resource(self, args):
+        RECURSOS.append((args.typ, args.name, dict(args.inputs)))
         outs = dict(args.inputs)
         rid = f"{args.name}-id"
         outs.setdefault("arn", f"arn:aws:mock:us-east-2:123456789012:{args.typ}/{args.name}")
@@ -190,3 +194,91 @@ def test_up_sin_docker_falla_antes_de_tocar_aws(tmp_path):
 def test_accion_desconocida_se_rechaza(tmp_path):
     script, _, env = _stubs(tmp_path)
     assert _correr(script, env, "borrar-todo").returncode == 2
+
+
+# ------------------------------------------------------------------- seguridad de la IaC
+import json as _json  # noqa: E402
+
+
+def _de_tipo(tipo):
+    return [(n, i) for t, n, i in RECURSOS if t == tipo]
+
+
+@pulumi.runtime.test
+def test_rol_de_la_tarea_con_minimo_privilegio():
+    # Ni acciones ni recursos comodín: una tarea comprometida sólo toca SU bucket, SU tabla, SU topic.
+    def check(_):
+        politicas = _de_tipo("aws:iam/rolePolicy:RolePolicy")
+        assert politicas, "sin política inline del rol de la tarea"
+        for nombre, inputs in politicas:
+            doc = _json.loads(inputs["policy"])
+            for st in doc["Statement"]:
+                acciones = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
+                assert all("*" not in a for a in acciones), f"{nombre}: acción comodín {acciones}"
+                recursos = st["Resource"] if isinstance(st["Resource"], list) else [st["Resource"]]
+                # Algunas acciones (cloudwatch:PutMetricData) no admiten ARN: ahí «*» sólo con Condition.
+                assert all(r != "*" for r in recursos) or st.get("Condition"), \
+                    f"{nombre}: recurso «*» sin Condition en {acciones}"
+    return infra.service.id.apply(check)
+
+
+def test_bucket_cifrado_y_sin_acceso_publico():
+    pab = _de_tipo("aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock")
+    assert pab and all(i.get(k) for _, i in pab for k in
+                       ("blockPublicAcls", "blockPublicPolicy", "ignorePublicAcls", "restrictPublicBuckets"))
+    sse = _de_tipo("aws:s3/bucketServerSideEncryptionConfiguration:BucketServerSideEncryptionConfiguration")
+    assert sse, "el bucket de datos y modelos no declara cifrado en reposo"
+
+
+def test_ningun_security_group_abre_puertos_de_administracion():
+    for nombre, inputs in _de_tipo("aws:ec2/securityGroup:SecurityGroup"):
+        for regla in inputs.get("ingress", []):
+            abierto = "0.0.0.0/0" in (regla.get("cidrBlocks") or [])
+            puertos = range(int(regla.get("fromPort", 0)), int(regla.get("toPort", 0)) + 1)
+            assert not (abierto and any(p in puertos for p in (22, 3389, 5432, 3306))), \
+                f"{nombre}: puerto de administración abierto a internet"
+
+
+# ------------------------------------------------------------------------------ FinOps
+# Tipos que AWS no deja etiquetar (o que no generan costo propio): la lista es explícita para que
+# un recurso nuevo sin tag no pase en silencio — o se etiqueta, o se justifica acá.
+NO_ETIQUETABLES = {
+    "aws:s3/bucketVersioning:BucketVersioning",            # configuración del bucket, no recurso
+    "aws:s3/bucketServerSideEncryptionConfiguration:BucketServerSideEncryptionConfiguration",
+    "aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock",
+    "aws:s3/bucketLifecycleConfiguration:BucketLifecycleConfiguration",
+    "aws:s3/bucketObjectv2:BucketObjectv2",                # objetos: el costo va al bucket
+    "aws:iam/rolePolicyAttachment:RolePolicyAttachment",   # IAM no cobra
+    "aws:iam/rolePolicy:RolePolicy",
+    "aws:ecr/lifecyclePolicy:LifecyclePolicy",
+    "aws:lb/listener:Listener",                            # su costo va al ALB
+    "aws:appautoscaling/policy:Policy",
+    "aws:sns/topicSubscription:TopicSubscription",
+    "aws:sns/topicPolicy:TopicPolicy",
+    "aws:cloudwatch/dashboard:Dashboard",                  # la API de dashboards no admite tags
+    "aws:scheduler/schedule:Schedule",                     # EventBridge Scheduler: sin tags por schedule
+    "docker:index/image:Image",                            # vive en ECR (etiquetado)
+    "pulumi:providers:aws", "pulumi:providers:docker",
+}
+
+
+@pulumi.runtime.test
+def test_todo_recurso_etiquetable_lleva_el_tag_de_costo():
+    # Sin el tag, Cost Explorer y el presupuesto no ven el recurso: costo sin dueño.
+    def check(_):
+        sin_tag = [f"{t} {n}" for t, n, i in RECURSOS
+                   if t not in NO_ETIQUETABLES and (i.get("tags") or {}).get("Project") != "FraudGuard"]
+        assert not sin_tag, f"recursos sin Project=FraudGuard: {sin_tag}"
+    return infra.budget.id.apply(check)
+
+
+@pulumi.runtime.test
+def test_presupuesto_mensual_filtrado_por_el_tag_con_dos_avisos():
+    def check(_):
+        (nombre, b), = _de_tipo("aws:budgets/budget:Budget")
+        assert float(b["limitAmount"]) > 0 and b["timeUnit"] == "MONTHLY" and b["budgetType"] == "COST"
+        assert any("user:Project$FraudGuard" in f["values"] for f in b["costFilters"]), b["costFilters"]
+        tipos = sorted(n["notificationType"] for n in b["notifications"])
+        assert tipos == ["ACTUAL", "FORECASTED"], tipos
+        assert all(n["subscriberSnsTopicArns"] for n in b["notifications"])
+    return infra.budget.id.apply(check)

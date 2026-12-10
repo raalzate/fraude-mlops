@@ -204,7 +204,7 @@ service = aws.ecs.Service(
 scaling_target = aws.appautoscaling.Target(
     "api-scaling", service_namespace="ecs", scalable_dimension="ecs:service:DesiredCount",
     resource_id=pulumi.Output.concat("service/", cluster.name, "/", service.name),
-    min_capacity=desired, max_capacity=max_tasks)
+    min_capacity=desired, max_capacity=max_tasks, tags=tags)
 aws.appautoscaling.Policy(
     "api-cpu-scaling", policy_type="TargetTrackingScaling",
     resource_id=scaling_target.resource_id, scalable_dimension=scaling_target.scalable_dimension,
@@ -257,25 +257,25 @@ aws.cloudwatch.MetricAlarm(
     namespace="AWS/ApplicationELB", metric_name="HTTPCode_Target_5XX_Count", statistic="Sum",
     period=300, evaluation_periods=1, threshold=5, comparison_operator="GreaterThanThreshold",
     treat_missing_data="notBreaching", dimensions={"LoadBalancer": alb.arn_suffix},
-    alarm_actions=alarm_actions)
+    alarm_actions=alarm_actions, tags=tags)
 aws.cloudwatch.MetricAlarm(
     "alarm-latency", alarm_description="Latencia p95 > 500 ms",
     namespace="AWS/ApplicationELB", metric_name="TargetResponseTime", extended_statistic="p95",
     period=300, evaluation_periods=2, threshold=0.5, comparison_operator="GreaterThanThreshold",
     treat_missing_data="notBreaching", dimensions={"LoadBalancer": alb.arn_suffix},
-    alarm_actions=alarm_actions)
+    alarm_actions=alarm_actions, tags=tags)
 aws.cloudwatch.MetricAlarm(
     "alarm-unhealthy", alarm_description="Tareas no saludables detrás del ALB",
     namespace="AWS/ApplicationELB", metric_name="UnHealthyHostCount", statistic="Maximum",
     period=60, evaluation_periods=3, threshold=1, comparison_operator="GreaterThanOrEqualToThreshold",
     treat_missing_data="notBreaching",
     dimensions={"LoadBalancer": alb.arn_suffix, "TargetGroup": tg.arn_suffix},
-    alarm_actions=alarm_actions)
+    alarm_actions=alarm_actions, tags=tags)
 aws.cloudwatch.MetricAlarm(
     "alarm-drift", alarm_description="Data drift: reentrenar el modelo",
     namespace=METRICS_NS, metric_name="DataDriftShare", statistic="Maximum",
     period=86400, evaluation_periods=1, threshold=0.15, comparison_operator="GreaterThanThreshold",
-    treat_missing_data="notBreaching", alarm_actions=alarm_actions)
+    treat_missing_data="notBreaching", alarm_actions=alarm_actions, tags=tags)
 
 dashboard = aws.cloudwatch.Dashboard("dashboard", dashboard_name=name, dashboard_body=pulumi.Output.all(
     alb.arn_suffix, cluster.name, service.name).apply(lambda a: json.dumps({"widgets": [
@@ -300,6 +300,38 @@ dashboard = aws.cloudwatch.Dashboard("dashboard", dashboard_name=name, dashboard
             "title": "Data drift (fracción de variables con PSI > 0.1)", "region": region,
             "stat": "Maximum", "period": 86400,
             "metrics": [[METRICS_NS, "DataDriftShare"], [".", "MaxFeaturePSI"]]}}]})))
+
+# ---------------------------------------------------------------------- FinOps
+# El costo es un requisito, no una sorpresa: el stack cuesta ~US$2–3/día (ALB + 2 tareas Fargate
+# 24/7). Un presupuesto mensual filtrado por el tag de costo avisa al 80 % de gasto REAL y al
+# 100 % de gasto PRONOSTICADO, antes de que llegue la factura. `budgetUsd: 0` lo apaga (p. ej. si
+# una SCP de la organización niega Budgets, que es un servicio global con endpoint en us-east-1).
+budget_usd = cfg.get_int("budgetUsd")
+budget_usd = 100 if budget_usd is None else budget_usd
+budget = None
+if budget_usd > 0:
+    # Budgets publica en el topic de alertas: su política tiene que dejarlo, sin quitarle el
+    # acceso al dueño de la cuenta (la política por defecto se reemplaza entera).
+    aws.sns.TopicPolicy("alerts-policy", arn=topic.arn, policy=topic.arn.apply(lambda arn: json.dumps({
+        "Version": "2012-10-17", "Statement": [
+            {"Sid": "Dueno", "Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{account}:root"},
+             "Action": ["sns:Publish", "sns:Subscribe", "sns:GetTopicAttributes",
+                        "sns:SetTopicAttributes"], "Resource": arn},
+            {"Sid": "Budgets", "Effect": "Allow", "Principal": {"Service": "budgets.amazonaws.com"},
+             "Action": "sns:Publish", "Resource": arn}]})))
+
+    def aviso(umbral, tipo):
+        return {"comparison_operator": "GREATER_THAN", "threshold": umbral,
+                "threshold_type": "PERCENTAGE", "notification_type": tipo,
+                "subscriber_sns_topic_arns": [topic.arn],
+                **({"subscriber_email_addresses": [alert_email]} if alert_email else {})}
+
+    budget = aws.budgets.Budget(
+        "budget", name=f"{name}-mensual", budget_type="COST", time_unit="MONTHLY",
+        limit_amount=str(budget_usd), limit_unit="USD",
+        cost_filters=[{"name": "TagKeyValue", "values": [f"user:Project${tags['Project']}"]}],
+        notifications=[aviso(80, "ACTUAL"), aviso(100, "FORECASTED")], tags=tags)
+    pulumi.export("budget", budget.name)
 
 # ---------------------------------------------------------------------- Outputs
 run_task = pulumi.Output.all(cluster.name, subnets.ids, task_sg.id).apply(

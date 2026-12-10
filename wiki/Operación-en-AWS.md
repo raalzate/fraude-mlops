@@ -87,6 +87,25 @@ credencial no.
 | `gh issue/pr/release … create/close/merge` | ask | escribe en GitHub, lo ve el equipo |
 | editar `scripts/ops.mjs` o `scripts/release.mjs` | ask | quien edita la guarda la desarma |
 
+## FinOps: el costo es un requisito, no una sorpresa
+
+El stack cuesta ~US$2–3/día (ALB y 2 tareas Fargate encendidas 24/7). Tres piezas, probadas en
+`infra/test_infra.py`:
+
+- **Tag de costo**: todo recurso etiquetable lleva `Project=FraudGuard`. La prueba falla si uno
+  nuevo no lo lleva; los tipos que AWS no deja etiquetar están listados con su porqué.
+- **Presupuesto mensual** (`aws.budgets.Budget`, `pulumi config set budgetUsd 100`): filtra por el
+  tag y avisa al 80 % del gasto real y al 100 % del pronosticado, al topic SNS de alertas (y al
+  correo de `alertEmail`).
+- **Ver el gasto**: `node scripts/ops.mjs costos` (gasto del mes por servicio y pronóstico).
+
+Una vez por cuenta, en Billing → *Cost allocation tags*, hay que **activar** `Project`: sin eso, el
+filtro por tag de Cost Explorer y del presupuesto da cero.
+
+Riesgo conocido: la SCP de la organización niega `us-east-1`, y Budgets y Cost Explorer son
+servicios globales con endpoint allí. Si `deploy.sh preview` falla en el presupuesto,
+`pulumi config set budgetUsd 0` lo apaga sin tocar el resto.
+
 ## Verificar sin desplegar
 
 Los mocks de Pulumi (`infra/test_infra.py`) verifican la forma de la infraestructura sin
