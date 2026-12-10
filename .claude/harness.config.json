@@ -63,6 +63,15 @@
         "why": "el plan de trabajo (.github/plan.json + plantillas de issue) se valida sin red: una issue sin milestone o un label que GitHub descarta en silencio no los ve ninguna otra señal"
       },
       {
+        "name": "wiki",
+        "command": [
+          "node",
+          "scripts/wiki-sync.mjs",
+          "check"
+        ],
+        "why": "la wiki usa [[Enlaces]] y cita rutas del código que el link-check de docs no entiende: un enlace roto, una página huérfana o una ruta movida (infra, tests) sólo se ven acá"
+      },
+      {
         "name": "worktrees out of sight",
         "command": [
           "node",

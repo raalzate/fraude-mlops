@@ -1,0 +1,1 @@
+Fuente versionada en `wiki/` del repo y verificada por el gate (`node scripts/wiki-sync.mjs check`). No se edita desde la web: se edita en el repo y se publica con `node scripts/wiki-sync.mjs publish --apply`.

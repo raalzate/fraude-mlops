@@ -14,6 +14,9 @@
   features por `proyect/src/features.py`; clientes boto3 de la API por `aws()` en `proyect/app/main.py`.
 - El trabajo vive en GitHub: milestone por release, issue con criterios, PR que la cierra
   (`docs/github.md`). Ninguna issue sin milestone; el plan base es `.github/plan.json`.
+- La documentación del proyecto es la wiki: fuente en `wiki/`, verificada por el gate y publicada
+  con `node scripts/wiki-sync.mjs publish --apply`. Un cambio que la vuelve falsa la arregla en el
+  mismo commit. `docs/` es la documentación del arnés.
 - Trabajo de tamaño feature → ruta SDD (`docs/sdd.md`). Saltarla se **declara** en una línea;
   no se omite en silencio.
 - Un incidente que costó tiempo termina en `/lesson`: mecanismo más fuerte disponible
