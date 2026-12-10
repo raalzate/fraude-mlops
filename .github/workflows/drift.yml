@@ -1,0 +1,40 @@
+# El barrido programado: lo que NO puede ir en el gate de cada commit porque depende del reloj
+# (un STATUS.md con veredicto viejo, reglas que nunca cazaron nada). Si esto se pone rojo, no
+# se rompió un cambio: se degradó algo que nadie tocó.
+name: Deriva
+
+on:
+  schedule:
+    - cron: "0 12 * * 1" # lunes, 12:00 UTC
+  workflow_dispatch:
+
+jobs:
+  # El mismo gate de siempre, sobre main sin cambios: una versión nueva de una dependencia
+  # o del runner aparece acá antes que en un PR ajeno.
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: proyect/requirements*.txt
+      - run: pip install -r proyect/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: gate
+        run: node scripts/gate.mjs
+
+  deriva:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # el barrido de reglas lee el historial
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: lo que se degradó sin que ningún cambio lo rompiera
+        run: node scripts/drift-check.mjs

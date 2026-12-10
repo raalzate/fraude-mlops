@@ -16,4 +16,9 @@ deploy:
 	bash deploy.sh
 destroy:
 	cd infra && pulumi destroy --yes
-.PHONY: setup data train drift test api docker deploy destroy
+# El arnés vive en la raíz del repo (un nivel arriba): mismo gate que corre CI
+gate:
+	cd .. && node scripts/gate.mjs
+gate-fast:
+	cd .. && node scripts/gate.mjs fast
+.PHONY: setup data train drift test api docker deploy destroy gate gate-fast

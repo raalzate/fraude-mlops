@@ -2,7 +2,6 @@ import os
 
 os.environ.setdefault("DISABLE_MLFLOW", "1")
 
-import pandas as pd
 from fastapi.testclient import TestClient
 
 from data.generate_data import generate

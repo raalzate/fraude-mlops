@@ -46,7 +46,7 @@ make drift               # reporte en reports/latest.html
 ## Despliegue en AWS (CloudShell)
 
 ```bash
-unzip fraudguard.zip && cd fraude-mlops
+unzip fraudguard.zip && cd proyect
 ALERT_EMAIL=tu@correo.com bash deploy.sh    # ~8-10 min; confirma la suscripción SNS en el correo
 bash scripts/run_job.sh train               # reentrenamiento bajo demanda
 bash scripts/run_job.sh drift               # monitoreo bajo demanda

@@ -70,8 +70,7 @@ def load_champion():
 
 def _flush_metrics_loop():
     """Publica cada 60 s los conteos de decisiones como métricas de CloudWatch."""
-    import boto3
-    cw = boto3.client("cloudwatch")
+    cw = aws("client", "cloudwatch")
     while True:
         time.sleep(60)
         with LOCK:
