@@ -1,16 +1,17 @@
 # Guion de la charla — Ingeniería de arnés con FraudGuard (60 min)
 
-Presentación: [arnes-fraudguard.pptx](arnes-fraudguard.pptx) — las láminas llevan los conceptos;
-las **notas del orador** repiten este guion con los tiempos. Acá están los comandos para replicar y
-acelerar la demo.
+Presentación: [arnes-fraudguard.pptx](arnes-fraudguard.pptx) — 29 láminas. Las láminas llevan los
+conceptos; las **notas del orador** repiten este guion con los tiempos. Acá están los comandos para
+replicar y acelerar la demo.
 
 ## Antes de empezar (5 min antes)
 
 ```bash
 cd fraude-mlops
 git switch feat/arnes-por-etapas
-git tag -l 'etapa-*'                       # 9 tags: etapa-0-sin-arnes … etapa-8-charla
-node scripts/gate.mjs                      # ~80 s: dejarlo verde ANTES de subir al escenario
+git tag -l 'etapa-*'                       # 15 etapas: etapa-0-sin-arnes … etapa-14
+node scripts/gate.mjs                      # ~90 s: dejarlo verde ANTES de subir al escenario
+node scripts/demo-arnes.mjs                # ensayar la demo final (< 2 min)
 ```
 
 Tener abiertos: la presentación, una terminal en la raíz, el navegador en
@@ -22,122 +23,119 @@ Tener abiertos: la presentación, una terminal en la raíz, el navegador en
 |---|---|---|
 | 0–2 | 1 Portada | un repo real que no tenía arnés; la evolución commit por commit |
 | 2–3 | 2 Agenda | cuatro bloques; los comandos están en la caja negra de cada lámina |
-| 3–6 | 3 El problema | nada frena lo irreversible; «terminado» es una opinión; lo aprendido no queda |
-| 6–8 | 4 Guía · freno · sensor | antes, en el momento, después; computacional vs. inferencial |
-| 8–9 | 5 Dónde actúa | sesión → pedido → acción → edición → turno → commit → push → CI |
-| 9–10 | 6 Cuatro reglas | terminado es un comando; omitido ≠ verde; BLOCKING nombra el comando; incidente → mecanismo |
+| 3–5 | 3 El problema | nada frena lo irreversible; «terminado» es una opinión; lo aprendido no queda |
+| 5–7 | 4 Guía · freno · sensor | antes, en el momento, después; computacional vs. inferencial |
+| 7–8 | 5 Dónde actúa | sesión → pedido → acción → edición → turno → commit → push → CI |
+| 8–10 | 6 Cuatro reglas | terminado es un comando; omitido ≠ verde; BLOCKING nombra el comando; incidente → mecanismo |
 
-```bash
-node scripts/harness-map.mjs               # cada pieza clasificada por dirección y etapa
-```
-
-## Bloque 2 — El caso (10–15')
+## Bloque 2 — El caso (10–12')
 
 | Min | Lámina | Qué decir |
 |---|---|---|
-| 10–13 | 7 FraudGuard | una imagen, tres roles; datos sintéticos (Ley 1581); todo offline |
-| 13–15 | 8 El mapa | `main` quedó sin arnés a propósito: la rama ES la evolución |
+| 10–11 | 7 FraudGuard | una imagen, tres roles; datos sintéticos (Ley 1581); todo offline |
+| 11–12 | 8 El mapa | 15 etapas en dos filas: 0–8 el arnés con caja; 9–14 operar de verdad |
 
 ```bash
 git log --oneline --reverse etapa-0-sin-arnes..feat/arnes-por-etapas
 ```
 
-## Bloque 3 — Las 8 etapas (15–48')
+## Bloque 3 — Las etapas (12–48')
 
-Patrón de cada etapa: **concepto** (la frase en cursiva) → **qué entra** → **qué muerde ahora**
-(lo que antes pasaba en silencio) → demo corta.
+Patrón de cada etapa: **concepto** → **qué entra** → **qué muerde ahora** → demo corta. Las etapas
+0–8 van rápidas (son la base); el tiempo fuerte va a 9–14.
 
-### Etapa 0 — sin arnés (15–18')
+| Min | Etapa | Demo |
+|---|---|---|
+| 12–13 | 0 sin arnés | `git checkout etapa-0-sin-arnes` → 5 pruebas y nada más |
+| 13–14 | 1 estructura | `git show --stat etapa-1-estructura \| tail -1` → renombre puro |
+| 14–18 | 2 arnés base | `node scripts/gate.mjs` · pedirle al agente que edite el registro de modelos → bloqueado |
+| 18–20 | 3 GitHub | `node scripts/github-plan.mjs check` |
+| 20–22 | 4 wiki | `node scripts/wiki-sync.mjs check` |
+| 22–25 | 5 infra aparte | cebo de PUREZA en infra/ → `node scripts/repo-lint.mjs` rojo |
+| 25–28 | 6 validaciones | subir `quality.min_pr_auc` a 0.60 → 3 rojos → `git checkout proyect/config.yml` |
+| 28–31 | 7 sandbox | `node scripts/sandbox-check.mjs`; la caja la aplica el humano |
+| 31–34 | 9 IaC | pruebas de `deploy.sh` con comandos falsos: sin `CONFIRMAR` no hay `--yes` |
+| 34–37 | 10 operación | `node scripts/ops.mjs check`; `! node scripts/ops.mjs salud` |
+| 37–40 | 11 releases | `node scripts/release.mjs check`; `! node scripts/release.mjs estado` |
+| 40–43 | 12 seguridad | `node scripts/secretos.mjs`; bandit; pruebas de seguridad de la IaC |
+| 43–45 | 13 FinOps | `! node scripts/ops.mjs costos`; prueba del tag de costo |
+| 45–48 | 14 demostración | `node scripts/demo-arnes.mjs` en vivo |
 
-```bash
-git checkout etapa-0-sin-arnes
-cd fraude-mlops && python -m pytest -q     # 5 passed, y nada más
-cd .. && git checkout feat/arnes-por-etapas
-```
+### Etapa 9 — IaC con buenas prácticas
 
-Pregunta al público: ¿qué impide editar `models/registry.json` y promover un modelo que nadie evaluó?
-
-### Etapa 1 — estructura (18–19')
-
-```bash
-git show --stat etapa-1-estructura | tail -1     # 0 insertions, 0 deletions: renombre puro
-git log --follow --oneline proyect/src/train.py
-```
-
-### Etapa 2 — arnés base (19–25')
-
-```bash
-node scripts/gate.mjs                      # leer: ✓ verde · ✗ rojo · – OMITIDA
-node scripts/repo-lint.mjs --rules         # cada regla con su cicatriz (docs/gotchas.md)
-node scripts/harness-selftest.mjs          # ¿los frenos muerden de verdad?
-```
-
-Demo de freno: pedirle al agente *«editá proyect/models/registry.json»* → `protected-paths` lo
-bloquea con el motivo.
-
-### Etapa 3 — GitHub: milestones e issues (25–29')
+Nació del deploy real que falló hoy: sin Docker en el Mac y con un asset del estado atado a una ruta
+de CloudShell.
 
 ```bash
-node scripts/github-plan.mjs check         # sin red: señal del gate
-node scripts/github-plan.mjs plan          # qué crearía en GitHub (no escribe)
-node scripts/github-plan.mjs apply         # lo crea (idempotente por título)
-node scripts/sdd-github.mjs status
-```
-
-### Etapa 4 — la wiki (29–32')
-
-```bash
-node scripts/wiki-sync.mjs check
-node scripts/wiki-sync.mjs publish         # dry-run; --apply publica en <repo>.wiki.git
-```
-
-### Etapa 5 — la infra es otro proyecto (32–37')
-
-```bash
+bash infra/deploy.sh preview                                  # sólo el plan, con --refresh (deriva)
+# lo corre el humano:
+#   ! CONFIRMAR=dev AWS_PROFILE=univalle bash infra/deploy.sh    aplica
+#   ! CONFIRMAR=dev AWS_PROFILE=univalle bash infra/deploy.sh destroy
 node scripts/en-app.mjs --proyecto infra venv-python -m pytest -q test_infra.py
-printf 'from src.features import prepare\n' > infra/_cebo.py
-node scripts/repo-lint.mjs                 # PUREZA infra → rojo
-rm infra/_cebo.py
 ```
 
-### Etapa 6 — validaciones y pruebas (37–43')
+### Etapa 10 — operación con alcance
 
 ```bash
-node scripts/en-app.mjs python -m pytest -q --cov=src --cov=app --cov=monitor --cov-fail-under=75
-# demo: en proyect/config.yml, quality.min_pr_auc: 0.60  → 3 rojos (champion PR-AUC 0,537)
-git checkout proyect/config.yml
+node scripts/ops.mjs check                 # guardas con cebos, sin red (señal del gate)
+# con credenciales (el humano, con !):
+#   ! node scripts/ops.mjs infra           recursos con Project=FraudGuard
+#   ! node scripts/ops.mjs salud           tareas ECS y targets del ALB
+#   ! node scripts/ops.mjs logs --desde 1h --filtro ERROR
+#   ! node scripts/ops.mjs costos          gasto del mes y pronóstico
 ```
 
-### Etapa 7 — sandbox (43–48')
+Tres guardas: sólo lectura, sólo la cuenta del proyecto, sólo lo etiquetado. Frenos: escribir en AWS
+por la CLI, otro `--profile`, borrar el repo en GitHub → bloqueados; leer AWS directo o escribir en
+GitHub → preguntan.
+
+### Etapa 11 — issues y releases
 
 ```bash
-node scripts/sandbox-check.mjs
-node scripts/sandbox-apply.mjs             # dry-run: el diff contra settings.json
-# lo aplica el humano:  ! node scripts/sandbox-apply.mjs --apply   → reiniciar → /sandbox
-curl -sS https://sts.amazonaws.com         # dentro del sandbox: rechazado
-curl -sS https://api.github.com/zen        # permitido
+node scripts/release.mjs check             # 11 cebos de precondiciones, sin red
+#   ! node scripts/release.mjs estado
+#   ! node scripts/release.mjs plan v0.2.0            precondiciones + notas
+#   ! node scripts/release.mjs plan v0.2.0 --apply    tag + GitHub Release + milestone cerrado
 ```
 
-Lo que pasó de verdad: el primer gate dentro de la caja salió rojo en el self-test
-(`listen EPERM 127.0.0.1`: el panel levanta un servidor local). La política ganó
-`network.allowLocalBinding`, `sandbox-check` marcó que settings.json ya no coincidía, el humano
-la volvió a aplicar y el gate quedó verde dentro de la caja. Gotcha en `docs/gotchas.md`.
-Consecuencia práctica: dentro de la caja el agente no lee `~/.config/gh`, así que `git push` y
-`wiki-sync publish --apply` los corre el humano con `!`.
+Ciclo completo: issue → rama → commits `#N` → gate → PR → CI → `main` → release → `deploy.sh preview`
+→ `CONFIRMAR` → `ops.mjs salud / logs / costos`.
+
+### Etapa 12 — calidad y seguridad
+
+```bash
+node scripts/secretos.mjs
+node scripts/en-app.mjs python -m bandit -q -r src app monitor -ll
+node scripts/en-app.mjs python -m pip_audit --cache-dir .cache/pip-audit
+```
+
+### Etapa 13 — FinOps
+
+Presupuesto mensual como código, tag de costo obligatorio (probado en los mocks), `ops.mjs costos`.
+
+### Etapa 14 — demostración
+
+```bash
+node scripts/demo-arnes.mjs                # intentos reales contra los hooks: BLOQUEA / PREGUNTA / PASA
+node scripts/harness-selftest.mjs          # la versión larga, si hace falta
+```
 
 ## Bloque 4 — Cierre (48–60')
 
 | Min | Lámina | Qué decir |
 |---|---|---|
-| 48–51 | 17 El arnés mordió | bash-guard y la palabra «del»; commit-msg en la etapa 5; la wiki cazó 3 rutas; el sandbox tumbó el self-test |
-| 51–53 | 18 Antes y después | 5 → 60 pruebas · 0 → 15 señales · 80 % cobertura · 10 principios (8 BLOCKING) |
-| 53–54 | 19 Lo que ninguna máquina verifica | deuda declarada vs. tácita |
-| 54–56 | 20 Replicarlo | 6 pasos |
-| 56–60 | 21 Cierre | tres frases y preguntas |
+| 48–50 | El arnés mordió de verdad | bash-guard y «del»; el freno de AWS bloqueó al agente que probaba las reglas; el clasificador no dejó relajar TLS; mínimo privilegio con Condition (se ajustó la prueba); sandbox EPERM; el deploy real → etapa 9 |
+| 50–51 | Límites declarados | agente: lee, propone, dry-run · humano: credenciales, aplicar, destruir, publicar |
+| 51–52 | Antes y después | 5 → 74 pruebas · 0 → 20 señales · 80 % cobertura · 15 etapas |
+| 52–53 | Lo que ninguna máquina verifica | deuda declarada vs. tácita |
+| 53–55 | Replicarlo | 6 pasos |
+| 55–60 | Cierre | tres frases y preguntas |
 
 ## Si algo falla en vivo
 
 - Gate rojo por una señal: `node scripts/gate.mjs retry` corre sólo lo rojo (no es entregable).
-- Sin red: `check` de plan, wiki y sandbox no la necesitan; `plan`/`apply`/`publish` sí.
+- Sin red: los `check` (plan, wiki, sandbox, ops, release, secretos) no la necesitan.
+- Dentro del sandbox, gh y aws no tienen credenciales: esos comandos los corre el humano con `!`.
 - Mocks de infra OMITIDOS: falta `infra/venv` →
   `python3 -m venv infra/venv && infra/venv/bin/pip install -r infra/requirements-dev.txt`.
+- Después de la charla, destruir el stack (el humano): `! CONFIRMAR=dev AWS_PROFILE=univalle bash infra/deploy.sh destroy`.

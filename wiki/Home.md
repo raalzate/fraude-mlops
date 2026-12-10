@@ -29,6 +29,7 @@ constitución, gate único, hooks y sandbox — una etapa por commit.
 - [[Arnés y proceso de desarrollo]] — constitución, gate único, hooks, subagentes, lecciones.
 - [[Trabajo en GitHub]] — milestones, issues con criterios, PR y la ruta SDD.
 - [[Sandbox]] — la caja del agente: red, escritura y credenciales, en Claude Code y en un devcontainer.
+- [[Demostración del arnés]] — 18 intentos reales contra los frenos y 4 autopruebas, sin red: prueba en vivo de que el arnés funciona.
 - [[Estado del proyecto]] — veredicto verificado del gate y deuda conocida.
 
 ## En una frase

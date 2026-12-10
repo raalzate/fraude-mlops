@@ -19,11 +19,16 @@ con un comando**; lo que se supone va en "deuda conocida".
 | Plan de GitHub | `node scripts/github-plan.mjs check` | verde — 12 labels, 5 milestones, 7 issues, todas con milestone |
 | Wiki | `node scripts/wiki-sync.mjs check` | verde — 13 páginas, sin huérfanas ni rutas rotas |
 | Sandbox | `node scripts/sandbox-check.mjs` | verde — política aplicada en Claude Code y devcontainer alineado |
+| ops: sólo lectura y alcance | `node scripts/ops.mjs check` | verde — guardas de sólo lectura, cuenta y tag muerden con cebos |
+| release | `node scripts/release.mjs check` | verde — 11 precondiciones muerden |
+| secretos | `node scripts/secretos.mjs` | verde — archivos versionados sin credenciales |
+| bandit (SAST) | `node scripts/en-app.mjs python -m bandit -q -r src app monitor -ll` | verde |
+| pip-audit | `node scripts/en-app.mjs python -m pip_audit --cache-dir .cache/pip-audit` | verde — tras actualizar pip 25.2 → 26.3.1 (6 vulnerabilidades) |
 | Costo del arnés | `node scripts/hooks-timing.mjs` | verde — bajo presupuesto de 400 ms |
 | ruff | `node scripts/en-app.mjs ruff check .` | verde |
 | pytest + cobertura | `node scripts/en-app.mjs python -m pytest -q --cov=src --cov=app --cov=monitor --cov-fail-under=75` | verde — 56 pruebas, cobertura 80 %, champion sobre el piso de calidad |
 | infra: ruff | `node scripts/en-app.mjs --proyecto infra ruff check .` | verde |
-| infra: pulumi mocks | `node scripts/en-app.mjs --proyecto infra venv-python -m pytest -q test_infra.py` | verde — 4 pruebas (incl. contrato entre proyectos) |
+| infra: pulumi mocks | `node scripts/en-app.mjs --proyecto infra venv-python -m pytest -q test_infra.py` | verde — 18 pruebas (contrato, deploy.sh, seguridad y FinOps de la IaC) |
 | tarea declarada | `node scripts/task.mjs verify` | OMITIDA — sin tarea activa |
 | índice del código | `codegraph status` | OMITIDA — codegraph sin instalar |
 
