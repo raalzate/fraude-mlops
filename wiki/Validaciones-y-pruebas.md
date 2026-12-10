@@ -50,4 +50,18 @@ python3 -m venv proyect/.venv && proyect/.venv/bin/pip install -r proyect/requir
 node scripts/gate.mjs
 ```
 
+## Seguridad, como señales del gate
+
+| Señal | Qué atrapa | Comando |
+|---|---|---|
+| `secretos` | claves AWS, tokens de GitHub/Slack, claves privadas, contraseñas literales en archivos versionados (autoprueba con cebos, sin red) | `node scripts/secretos.mjs` |
+| `bandit (SAST)` | patrones inseguros en `src/`, `app/`, `monitor/` (severidad media o más) | `node scripts/en-app.mjs python -m bandit -q -r src app monitor -ll` |
+| `pip-audit (dependencias)` | versiones instaladas (las exactas de `requirements.txt` más las herramientas) con vulnerabilidades conocidas | `node scripts/en-app.mjs python -m pip_audit --cache-dir .cache/pip-audit` |
+| `infra: pulumi mocks` | rol de la tarea con mínimo privilegio (sin `*` salvo con `Condition`), bucket cifrado y sin acceso público, ningún puerto de administración abierto a internet | `node scripts/en-app.mjs --proyecto infra venv-python -m pytest -q test_infra.py` |
+
+Un falso positivo legítimo de `secretos` (un ejemplo en la documentación) se marca en la misma
+línea con `secretos:ignorar`: queda visible en el diff y se revisa en el PR.
+
+La imagen corre como usuario sin privilegios (`USER appuser` en `proyect/Dockerfile`).
+
 Ver [[Arnés y proceso de desarrollo]].

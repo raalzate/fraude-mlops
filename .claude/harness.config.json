@@ -146,6 +146,46 @@
         "why": "en Python no hay compilador: imports muertos, nombres indefinidos y sentencias mal formadas sólo explotan en runtime o en la tarea Fargate, y pytest no ejecuta scripts/ ni todas las ramas"
       },
       {
+        "name": "secretos",
+        "command": [
+          "node",
+          "scripts/secretos.mjs"
+        ],
+        "why": "el push protection de GitHub mira DESPUÉS del commit: un secreto que llegó a la historia ya hay que rotarlo. Esta señal revisa cada archivo versionado (claves AWS, tokens de GitHub/Slack, claves privadas, contraseñas literales) con autoprueba de cebos, sin red"
+      },
+      {
+        "name": "bandit (SAST)",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "python",
+          "-m",
+          "bandit",
+          "-q",
+          "-r",
+          "src",
+          "app",
+          "monitor",
+          "-ll"
+        ],
+        "why": "ruff mira estilo y errores, no seguridad: deserializar sin control, subprocess con shell, bind a 0.0.0.0 sin querer, yaml.load inseguro. bandit los busca en el código que corre en producción; severidad media o más es rojo"
+      },
+      {
+        "name": "pip-audit (dependencias)",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "python",
+          "-m",
+          "pip_audit",
+          "--progress-spinner",
+          "off",
+          "--cache-dir",
+          ".cache/pip-audit"
+        ],
+        "why": "una versión con CVE conocida es una puerta abierta aunque nuestro código esté perfecto. Audita el entorno instalado (las versiones exactas de requirements.txt más las herramientas): `-r` arma un venv temporal y actualiza pip, algo que dentro del sandbox no se puede. Consulta la base de vulnerabilidades de PyPI (red a pypi.org, permitida); la caché vive en proyect/.cache porque fuera del repo la caja no escribe"
+      },
+      {
         "name": "pytest",
         "command": [
           "node",

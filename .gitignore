@@ -26,3 +26,4 @@ mlruns/
 
 # Worktrees que crea Claude Code para un subagente con `isolation: worktree` (el `coder`, `/code`).
 .claude/worktrees/
+.cache/
