@@ -10,6 +10,7 @@ Componentes:
   * CloudWatch                      -> logs, métricas de negocio, alarmas y dashboard
 """
 import json
+import os
 from pathlib import Path
 
 import pulumi
@@ -50,15 +51,21 @@ aws.s3.BucketLifecycleConfiguration(
             "noncurrent_version_expiration": {"noncurrent_days": 30}}])
 
 # Datos y modelo inicial (bootstrap). El reentrenamiento programado escribe nuevas
-# versiones directamente en S3; Pulumi no las sobrescribe.
-seed_objects = []
-for f in sorted((ROOT / "data").glob("*.csv")) + sorted((ROOT / "models").rglob("*")):
-    if f.is_file():
-        key = f.relative_to(ROOT).as_posix()
-        seed_objects.append(aws.s3.BucketObjectv2(
-            f"seed-{key.replace('/', '-')}", bucket=bucket.id, key=key,
-            source=pulumi.FileAsset(str(f)),
-            opts=pulumi.ResourceOptions(ignore_changes=["source", "etag"])))
+# versiones directamente en S3; Pulumi no las sobrescribe (ignore_changes: sólo se suben al crear).
+# La ruta del asset es RELATIVA a este proyecto (Pulumi corre el programa desde infra/): el estado
+# guarda esa ruta, y con ignore_changes Pulumi vuelve a abrir el asset VIEJO en cada `up`. Con una
+# ruta absoluta, el estado quedaba atado a la máquina que desplegó (incidente: un estado creado en
+# CloudShell pedía /home/cloudshell-user/... al desplegar desde otra máquina).
+INFRA_DIR = Path(__file__).resolve().parent
+seed_files = [(f.relative_to(ROOT).as_posix(), os.path.relpath(f, INFRA_DIR))
+              for f in sorted((ROOT / "data").glob("*.csv")) + sorted((ROOT / "models").rglob("*"))
+              if f.is_file()]
+seed_objects = [
+    aws.s3.BucketObjectv2(
+        f"seed-{key.replace('/', '-')}", bucket=bucket.id, key=key,
+        source=pulumi.FileAsset(ruta),
+        opts=pulumi.ResourceOptions(ignore_changes=["source", "etag"]))
+    for key, ruta in seed_files]
 
 # --------------------------------------------------------------------- DynamoDB
 table = aws.dynamodb.Table(

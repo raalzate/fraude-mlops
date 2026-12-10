@@ -48,10 +48,11 @@ make drift               # reporte en reports/latest.html
 
 ```bash
 unzip fraudguard.zip && cd infra
-ALERT_EMAIL=tu@correo.com bash deploy.sh    # ~8-10 min; confirma la suscripción SNS en el correo
+ALERT_EMAIL=tu@correo.com bash deploy.sh    # muestra el plan y se detiene (no cambia nada)
+CONFIRMAR=dev ALERT_EMAIL=tu@correo.com bash deploy.sh   # aplica: ~8-10 min; confirmá la suscripción SNS
 bash scripts/run_job.sh train               # reentrenamiento bajo demanda
 bash scripts/run_job.sh drift               # monitoreo bajo demanda
-bash deploy.sh destroy                      # eliminar todo al terminar
+CONFIRMAR=dev bash deploy.sh destroy        # eliminar todo al terminar (sin CONFIRMAR sólo muestra el plan)
 ```
 
 Costo aproximado mientras está encendido: ~US$2–3 por día (ALB + 2 tareas Fargate + IPs públicas).

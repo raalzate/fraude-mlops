@@ -1138,6 +1138,11 @@
           "bash",
           "infra/deploy.sh"
         ],
+        "planCommand": [
+          "bash",
+          "infra/deploy.sh",
+          "preview"
+        ],
         "approval": "human",
         "branch": "main",
         "requires": [

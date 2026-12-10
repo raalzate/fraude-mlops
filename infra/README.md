@@ -26,7 +26,10 @@ venv/bin/python -m pytest -q test_infra.py
 ## Desplegar (lo confirma el humano: cuesta ~US$2–3/día)
 
 ```bash
-ALERT_EMAIL=tu@correo.com bash deploy.sh
+bash deploy.sh preview                          # sólo el plan (con --refresh: ve la deriva)
+ALERT_EMAIL=tu@correo.com bash deploy.sh        # muestra el plan y se detiene
+CONFIRMAR=dev ALERT_EMAIL=tu@correo.com bash deploy.sh   # aplica en el stack dev
 bash scripts/run_job.sh train
-bash deploy.sh destroy        # al terminar
+bash deploy.sh destroy                         # muestra qué borraría y se detiene
+CONFIRMAR=dev bash deploy.sh destroy           # al terminar: borra el stack dev
 ```

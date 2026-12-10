@@ -34,8 +34,21 @@ puede lanzar `deploy.sh` sin pregunta (hook `deploy-guard`) y no puede destruir 
 ```bash
 node scripts/deploy.mjs aws-dev           # el camino declarado
 # desde CloudShell, a mano:
-cd infra && ALERT_EMAIL=tu@correo.com bash deploy.sh
+cd infra && bash deploy.sh preview                      # el plan, con --refresh
+cd infra && CONFIRMAR=dev ALERT_EMAIL=tu@correo.com bash deploy.sh
 ```
+
+Buenas prácticas de IaC que `deploy.sh` hace cumplir (probadas en `infra/test_infra.py`):
+
+- **Plan antes de cambiar**: sin `CONFIRMAR=<stack>` sólo muestra el plan (`pulumi preview --refresh
+  --diff`) y sale con código 3. Aplicar y destruir piden el **nombre** del stack: `CONFIRMAR=prod`
+  sobre `dev` no hace nada. `--refresh` compara contra AWS real, así la deriva aparece en el plan.
+- **Verificación previa**: sin `aws`, `docker` (con su daemon) o credenciales, falla en el primer
+  segundo y no a mitad del despliegue.
+- **Providers con versión exacta** en `infra/requirements.txt`: dos máquinas, el mismo plan.
+- **Assets con ruta relativa**: el estado no queda atado a la máquina que desplegó.
+- **Estado en S3 versionado y sin acceso público**; el stack de configuración (`Pulumi.dev.yaml`)
+  se versiona.
 
 ## Verificar sin desplegar
 
