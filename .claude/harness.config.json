@@ -127,9 +127,14 @@
           "python",
           "-m",
           "pytest",
-          "-q"
+          "-q",
+          "--cov=src",
+          "--cov=app",
+          "--cov=monitor",
+          "--cov-report=term:skip-covered",
+          "--cov-fail-under=75"
         ],
-        "why": "comportamiento: features sin NaN, generador con tasa de fraude razonable, drift detectado en el lote de producción y la API /predict decidiendo APROBAR/REVISAR/BLOQUEAR con el modelo champion real; ruff no ejecuta nada"
+        "why": "comportamiento por capa (features, storage offline, entrenamiento con piso de calidad, drift, contrato de la API, esquema de datos) y el champion registrado sobre el piso de config.yml; con piso de cobertura 75 % (medido 80 %): P3 deja de depender de la revisión. ruff no ejecuta nada"
       },
       {
         "name": "infra: ruff",
@@ -398,6 +403,20 @@
         "proyect/src/train.py"
       ],
       "reason": "los umbrales de decisión (revisar ≥0,60, bloquear ≥0,90) viven en config.yml; quien los lee lo hace por clave. Un módulo nuevo que los cablee desalinea la API con las métricas de entrenamiento. `allow` = los dos lectores legítimos, sólo puede achicarse."
+    },
+    {
+      "id": "CALIDAD",
+      "source": "proyect/config.yml",
+      "literals": [
+        "min_roc_auc",
+        "min_pr_auc",
+        "min_recall_at_review"
+      ],
+      "appliesTo": "^proyect/(app|src|monitor)/",
+      "allow": [
+        "proyect/src/train.py"
+      ],
+      "reason": "el piso de calidad del modelo vive en config.yml → quality y lo aplica UN lector (la promoción de src/train.py). Un segundo lector con otro piso haría que un modelo pase la promoción y caiga en otro lado, o al revés."
     }
   ],
   "invariants": [

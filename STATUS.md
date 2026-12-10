@@ -18,7 +18,7 @@ con un comando**; lo que se supone va en "deuda conocida".
 | Artefactos | `node scripts/artifacts-check.mjs` | verde — el trabajo vive en GitHub Issues |
 | Costo del arnés | `node scripts/hooks-timing.mjs` | verde — bajo presupuesto de 400 ms |
 | ruff | `node scripts/en-app.mjs ruff check .` | verde |
-| pytest | `node scripts/en-app.mjs python -m pytest -q` | verde — 5 pruebas |
+| pytest + cobertura | `node scripts/en-app.mjs python -m pytest -q --cov=src --cov=app --cov=monitor --cov-fail-under=75` | verde — 56 pruebas, cobertura 80 %, champion sobre el piso de calidad |
 | infra: ruff | `node scripts/en-app.mjs --proyecto infra ruff check .` | verde |
 | infra: pulumi mocks | `node scripts/en-app.mjs --proyecto infra venv-python -m pytest -q test_infra.py` | verde — 4 pruebas (incl. contrato entre proyectos) |
 | tarea declarada | `node scripts/task.mjs verify` | OMITIDA — sin tarea activa |
@@ -33,9 +33,9 @@ Pre-commit instalado: sí (`core.hooksPath=.githooks`). CI corre el mismo gate: 
 - Los mocks de infra necesitan `infra/venv`: `python3 -m venv infra/venv && infra/venv/bin/pip install -r infra/requirements-dev.txt`
   (CI lo crea en el job `gate`).
 - **Sin tipos**: no hay `mypy` en el gate. Candidato: `node scripts/en-app.mjs python -m mypy src app monitor`.
-- **Sin umbral de cobertura** (P3 es REVIEW): candidato `pytest --cov=src --cov-fail-under=N`.
-- **Modelo serializado con scikit-learn 1.9.1**; localmente corre 1.7.2 y pytest avisa
-  `InconsistentVersionWarning`. Instalar `requirements-dev.txt` en un venv alinea las versiones.
+- Las señales de la app usan `proyect/.venv` si existe (`python3 -m venv proyect/.venv &&
+  proyect/.venv/bin/pip install -r proyect/requirements-dev.txt`); sin él, el python del sistema
+  puede traer otra versión de scikit-learn que la del modelo serializado (1.9.1).
 - `proyect/README.md` está fuera del link-check (`docs.ignoreFiles`): cita rutas relativas a
   `proyect/` y el chequeo resuelve desde la raíz.
 - `singleSource.UMBRALES.allow`: `proyect/app/main.py` y `proyect/src/train.py`, los dos

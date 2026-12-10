@@ -39,7 +39,12 @@ if (args.length === 0) {
 }
 
 let [cmd, ...resto] = args;
-if (cmd === "python") cmd = WIN ? "python" : "python3";
+const venvDe = (dir) =>
+  ["venv", ".venv"].map((d) => path.join(dir, d, WIN ? "Scripts/python.exe" : "bin/python")).find((c) => fs.existsSync(c));
+// `python` prefiere el venv del proyecto (`.venv/` con requirements-dev.txt): con el python del
+// sistema, las versiones no son las de la imagen ni las de CI (el modelo se serializó con
+// scikit-learn 1.9.1 y el sistema traía 1.7.2: InconsistentVersionWarning en cada corrida).
+if (cmd === "python") cmd = venvDe(cwd) ?? (WIN ? "python" : "python3");
 if (cmd === "venv-python") {
   const candidatos = ["venv", ".venv"].map((d) =>
     path.join(cwd, d, WIN ? "Scripts/python.exe" : "bin/python"),

@@ -21,7 +21,7 @@ y CI (`.github/workflows/ci.yml`).
 | github plan | `node scripts/github-plan.mjs check` | una issue sin milestone o un label que GitHub descarta en silencio ([github.md](github.md)) |
 | wiki | `node scripts/wiki-sync.mjs check` | un `[[Enlace]]` sin página, una página huérfana o una ruta del código que ya no existe (fuente en `wiki/`) |
 | ruff | `node scripts/en-app.mjs ruff check .` | imports muertos, nombres indefinidos y sentencias mal formadas que sólo explotan en runtime o en la tarea Fargate |
-| pytest | `node scripts/en-app.mjs python -m pytest -q` | comportamiento: features sin NaN, generador, drift sobre el lote de producción y `/predict` con el champion real |
+| pytest | `node scripts/en-app.mjs python -m pytest -q --cov=… --cov-fail-under=75` | comportamiento por capa, champion sobre el piso de calidad de `config.yml` y cobertura ≥ 75 % (ver wiki «Validaciones y pruebas») |
 | infra: ruff | `node scripts/en-app.mjs --proyecto infra ruff check .` | errores del programa Pulumi: la señal ruff de la app no ve `infra/` |
 | infra: pulumi mocks | `node scripts/en-app.mjs --proyecto infra venv-python -m pytest -q test_infra.py` | la infraestructura AWS sin `pulumi up` y el contrato entre proyectos; OMITIDA sin `infra/venv` |
 
@@ -64,6 +64,7 @@ frenos.
 | PUREZA `proyect/src` | `src/` no importa API, nube ni Pulumi (boto3 sólo en `storage.py`) | el entrenamiento y los tests corren offline |
 | PUREZA `infra` | la IaC no importa código de la app (`src`, `app`, `monitor`, sklearn, pandas) | dos proyectos con contrato por directorio |
 | DEPS `requirements.txt` | Pulumi, pytest y mlflow no entran a la imagen Docker | imagen de producción mínima |
+| FUENTEUNICA `CALIDAD` | el piso de calidad del modelo se lee de `config.yml` (un solo lector: la promoción) | un modelo que pasa la promoción y cae en otro lado |
 | FUENTEUNICA `UMBRALES` | los umbrales de decisión se leen de `config.yml` | API y entrenamiento evalúan con los mismos cortes |
 | INVARIANTE `Dockerfile` | `--timeout-keep-alive 75` y `USER appuser` | 502 intermitentes del ALB |
 | INVARIANTE `proyect/app/main.py` | caché de clientes boto3 | 14 → 58 req/s en la prueba de carga |
@@ -73,9 +74,8 @@ frenos.
 
 ## Qué NO verifica ninguna máquina
 
-- La **calidad del modelo** (ROC-AUC, PR-AUC, recall en el umbral de revisión): la decide la
-  promoción champion/challenger de `proyect/src/train.py` al reentrenar, no el gate. Un
-  modelo peor puede quedar registrado si nadie mira `metrics.json`.
+- La calidad del modelo **más allá del piso**: el gate verifica que el champion cumpla
+  `quality` de `proyect/config.yml`, pero que ese piso sea el correcto para el negocio lo decide el humano.
 - Que los **umbrales** de `proyect/config.yml` (revisar 0,60 / bloquear 0,90) sigan siendo
   los correctos para el negocio: lo decide el humano.
 - El **despliegue real** en AWS (`infra/deploy.sh`): costo, permisos IAM y alarmas sólo se

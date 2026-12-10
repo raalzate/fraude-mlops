@@ -31,6 +31,9 @@ mano es un modelo que nadie evaluó.
 `proyect/config.yml` → `promotion.metric: pr_auc`, `promotion.min_improvement: -0.005`. PR-AUC y no
 accuracy: con 1,8 % de fraude, un modelo que aprueba todo tiene 98 % de accuracy.
 
+Además, ningún modelo llega a champion bajo el **piso de calidad** (`quality` en config.yml:
+ROC-AUC ≥ 0,90, PR-AUC ≥ 0,45, recall al revisar ≥ 0,70) — ver [[Validaciones y pruebas]].
+
 ## Drift
 
 PSI (*Population Stability Index*) por variable contra el perfil de referencia del champion.

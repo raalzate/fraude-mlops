@@ -8,6 +8,7 @@
 - [[Arquitectura]]
 - [[Ciclo MLOps]]
 - [[Operación en AWS]]
+- [[Validaciones y pruebas]]
 
 **Proceso**
 - [[Arnés y proceso de desarrollo]]

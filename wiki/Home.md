@@ -22,7 +22,8 @@ constitución, gate único, hooks y sandbox — una etapa por commit.
 **Cómo está hecho**
 - [[Arquitectura]] — una imagen, tres roles; las capas `src/`, `app/`, `monitor/` y sus reglas.
 - [[Ciclo MLOps]] — datos sintéticos, entrenamiento, champion/challenger, drift por PSI.
-- [[Operación en AWS]] — ALB + ECS Fargate + S3 + DynamoDB + SNS + CloudWatch con Pulumi.
+- [[Operación en AWS]] — ALB + ECS Fargate + S3 + DynamoDB + SNS + CloudWatch con Pulumi; la infra es un proyecto propio.
+- [[Validaciones y pruebas]] — pruebas por capa, piso de calidad del modelo y cobertura como señal.
 
 **Cómo se trabaja**
 - [[Arnés y proceso de desarrollo]] — constitución, gate único, hooks, subagentes, lecciones.

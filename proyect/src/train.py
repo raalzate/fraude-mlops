@@ -77,6 +77,27 @@ def evaluate(pipe, X, y, cfg) -> dict:
     }
 
 
+def bajo_el_piso(metrics: dict, cfg: dict) -> list[str]:
+    """Métricas por debajo del piso de `quality` (config.yml). Vacío = cumple."""
+    pisos = {"roc_auc": "min_roc_auc", "pr_auc": "min_pr_auc", "recall_at_review": "min_recall_at_review"}
+    q = cfg.get("quality", {})
+    return [f"{m}={metrics[m]:.3f} < {q[k]}" for m, k in pisos.items() if k in q and metrics[m] < q[k]]
+
+
+def decidir_promocion(metrics: dict, champ_score: float | None, cfg: dict) -> tuple[bool, str]:
+    """Champion/challenger con piso: un retador bajo el piso no se promueve aunque no haya
+    champion (antes, el primer modelo entraba siempre) ni aunque empate con uno malo."""
+    fallas = bajo_el_piso(metrics, cfg)
+    if fallas:
+        return False, "bajo el piso de calidad: " + ", ".join(fallas)
+    metric = cfg["promotion"]["metric"]
+    if champ_score is None:
+        return True, "primer modelo que cumple el piso"
+    if metrics[metric] >= champ_score + cfg["promotion"]["min_improvement"]:
+        return True, f"{metric} {metrics[metric]:.4f} vs champion {champ_score:.4f}"
+    return False, f"{metric} {metrics[metric]:.4f} empeora al champion {champ_score:.4f}"
+
+
 def run(config_path: str = "config.yml") -> dict:
     cfg = load_config(config_path)
     target = cfg["data"]["target"]
@@ -115,14 +136,14 @@ def run(config_path: str = "config.yml") -> dict:
     if champ:
         champ_metrics = storage.read_json(f"{prefix}/{champ}/metrics.json", default={})
         champ_score = champ_metrics.get(metric)
-    promoted = champ_score is None or metrics[metric] >= champ_score + cfg["promotion"]["min_improvement"]
+    promoted, motivo = decidir_promocion(metrics, champ_score, cfg)
     registry["history"].append({"version": version, metric: metrics[metric], "promoted": promoted,
-                                "at": datetime.now(timezone.utc).isoformat()})
+                                "motivo": motivo, "at": datetime.now(timezone.utc).isoformat()})
     if promoted:
         registry["champion"] = version
     storage.write_json(f"{prefix}/registry.json", registry)
-    log.info("Versión %s registrada. Promovida=%s (champion previo=%s %s=%s)",
-             version, promoted, champ, metric, champ_score)
+    log.info("Versión %s registrada. Promovida=%s (%s; champion previo=%s)",
+             version, promoted, motivo, champ)
 
     _log_mlflow(cfg, metrics_out)
     return {"version": version, "promoted": promoted, **metrics_out}
