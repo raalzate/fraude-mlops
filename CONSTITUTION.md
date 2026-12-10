@@ -1,6 +1,6 @@
 # Constitución — FraudGuard
 
-**Versión 1.0.0** · Principios que no se negocian. Lo demás (convenciones, dominio, cómo se hacen
+**Versión 1.1.0** · Principios que no se negocian. Lo demás (convenciones, dominio, cómo se hacen
 las cosas) vive en `CLAUDE.md`; el arnés que los hace cumplir, en `docs/arnes.md`.
 
 Cada principio dice su **fuerza**:
@@ -32,13 +32,15 @@ Si el test es incorrecto, se corrige **en un commit aparte** con la justificaci�
 
 *Mecanismo:* el propio test + revisión del diff (`reviewer`). Falsear esto exige mentir en un commit.
 
-## P3 — Cambio de comportamiento con prueba · REVIEW
+## P3 — Cambio de comportamiento con prueba · BLOCKING (piso) + REVIEW (cada función)
 
 `proyect/src/`, `app/` y `monitor/` son el comportamiento del producto. Toda función nueva o
 cambio de comportamiento llega con su prueba en `proyect/tests/`.
 
-*Mecanismo:* ninguno ejecutable todavía (no hay umbral de cobertura en el gate); lo revisa
-`reviewer`. Candidato: `pytest --cov=src --cov-fail-under=N` como señal.
+*Mecanismo:* la señal `pytest` del gate corre con `--cov-fail-under=75` sobre `src`, `app` y
+`monitor` (`node scripts/gate.mjs`): bajar la cobertura total es rojo. Que **cada** función nueva
+tenga su prueba sigue siendo REVIEW (`reviewer`): un piso global no ve una función sin probar
+compensada por otra muy probada.
 
 ## P4 — Offline primero, datos sintéticos · BLOCKING
 
@@ -46,8 +48,10 @@ Entrenamiento, drift y API corren sin AWS: sin `BUCKET` el almacenamiento es dis
 `src/` no depende de la API ni de la nube. En el repo sólo hay datos sintéticos (Ley 1581 de 2012).
 
 *Mecanismo:* regla PUREZA de `node scripts/repo-lint.mjs` (`src/` sin fastapi/boto3/pulumi salvo
-`storage.py`) + `pytest`, que entrena, predice y mide drift sin credenciales. Los datos reales:
-REVIEW (ninguna máquina distingue un CSV real de uno sintético).
+`storage.py`) + `pytest`, que entrena, predice y mide drift sin credenciales
+(`test_storage.py` verifica que sin `BUCKET` ni se importa boto3). Los datos reales: la forma
+es BLOCKING (`test_datos.py` rechaza columnas de datos personales: nombre, cédula, correo,
+teléfono…); el contenido es REVIEW (ninguna máquina distingue un CSV real de uno sintético).
 
 ## P5 — La configuración es la superficie de decisión · BLOCKING
 
@@ -87,6 +91,17 @@ comando > markdown), y esa mejora pasa el gate antes de quedar. `/lesson <incide
 *Mecanismo:* regla INCIDENTE de `scripts/repo-lint.mjs` — todo gotcha declara
 **Síntoma / Causa / Regla / Mecanismo**.
 
+## P10 — Ningún modelo bajo el piso de calidad es champion · BLOCKING
+
+Con 1,8 % de fraude, *accuracy* no dice nada: el modelo se juzga por ROC-AUC, PR-AUC y recall en
+el umbral de revisión, contra el piso declarado en `proyect/config.yml → quality`. Un modelo bajo
+el piso se registra (con su motivo) pero no se promueve, ni siquiera el primero.
+
+*Mecanismo:* `proyect/tests/test_calidad_modelo.py` en la señal `pytest` de
+`node scripts/gate.mjs` (rojo si el champion registrado no cumple el piso) + `decidir_promocion` en
+`proyect/src/train.py` + regla FUENTEUNICA `CALIDAD` de `node scripts/repo-lint.mjs`. Que el piso
+sea el correcto para el negocio: REVIEW del humano.
+
 ---
 
 ### Historial
@@ -94,3 +109,4 @@ comando > markdown), y esa mejora pasa el gate antes de quedar. `/lesson <incide
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0.0 | 2026-12-10 | Primera versión, al portar el arnés agent-harness. |
+| 1.1.0 | 2026-12-10 | P3 gana mecanismo (piso de cobertura 75 %); P4 verifica columnas de datos personales; nuevo P10 (calidad del modelo). |
