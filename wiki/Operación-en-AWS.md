@@ -50,6 +50,43 @@ Buenas prácticas de IaC que `deploy.sh` hace cumplir (probadas en `infra/test_i
 - **Estado en S3 versionado y sin acceso público**; el stack de configuración (`Pulumi.dev.yaml`)
   se versiona.
 
+## Operar: ver la infraestructura, la salud, los logs y los costos
+
+Un solo camino para **mirar** la nube: `scripts/ops.mjs`. Configuración en el bloque `ops` de
+`.claude/harness.config.json` (cuenta, región, perfil, tag, servicio y log group).
+
+```bash
+node scripts/ops.mjs infra                        # recursos con Project=FraudGuard, por servicio
+node scripts/ops.mjs salud                        # tareas ECS deseadas/corriendo, targets del ALB
+node scripts/ops.mjs logs --desde 1h --filtro ERROR
+node scripts/ops.mjs costos                       # FinOps: gasto del mes por servicio + pronóstico
+```
+
+Tres guardas por código, que la señal `ops: sólo lectura y alcance` del gate prueba con cebos
+(`node scripts/ops.mjs check`):
+
+1. **Sólo lectura**: una operación que no sea `describe/list/get/tail/filter/lookup` se rechaza
+   antes de llamar a AWS.
+2. **Alcance de cuenta**: si la identidad no es de `ops.account`, no lee nada (sale con código 4).
+3. **Alcance de proyecto**: el inventario filtra por el tag `Project=FraudGuard`; lo de otros
+   proyectos de la misma cuenta no aparece.
+
+**Quién lo corre.** El sandbox no deja leer `~/.aws` y la política no admite `excludedCommands`
+(un agujero en la caja). Así que la credencial es del humano: corre `! node scripts/ops.mjs …` y
+la salida queda en la conversación, donde el agente la lee. El agente tiene la capacidad; la
+credencial no.
+
+### Frenos de alcance (`bash.deny` / `bash.ask`)
+
+| Intento | Freno | Por qué |
+|---|---|---|
+| `aws <servicio> update-…/delete-…/put-…`, `aws s3 cp/sync/rm` | deny | cambia la nube por fuera del IaC: deriva que el próximo `up` pisa |
+| `--profile <otro>` / `AWS_PROFILE=<otro>` | deny | otra cuenta es otro proyecto |
+| `gh repo delete/archive`, `gh api -X DELETE` | deny | sin ctrl-Z, no es trabajo del proyecto |
+| `aws …` de lectura directa | ask | sin guarda de cuenta ni filtro por tag: el camino es `ops.mjs` |
+| `gh issue/pr/release … create/close/merge` | ask | escribe en GitHub, lo ve el equipo |
+| editar `scripts/ops.mjs` | ask | quien edita la guarda la desarma |
+
 ## Verificar sin desplegar
 
 Los mocks de Pulumi (`infra/test_infra.py`) verifican la forma de la infraestructura sin

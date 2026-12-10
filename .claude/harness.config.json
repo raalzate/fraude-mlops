@@ -81,6 +81,15 @@
         "why": "los hooks frenan comandos CONOCIDOS por patrón; lo desconocido lo frena el sandbox (red, escritura, credenciales). Esta señal verifica que la caja exista, que no tenga comodines ni AWS ni escape, y que el sandbox de Claude Code y el firewall del devcontainer apliquen la MISMA política"
       },
       {
+        "name": "ops: sólo lectura y alcance",
+        "command": [
+          "node",
+          "scripts/ops.mjs",
+          "check"
+        ],
+        "why": "ops.mjs es el único camino del agente para mirar AWS: si su guarda dejara pasar un update/delete, o aceptara otra cuenta, el freno sería de papel. La señal muerde con cebos (update-service, s3 rm, terminate, otra cuenta) sin tocar la red"
+      },
+      {
         "name": "worktrees out of sight",
         "command": [
           "node",
@@ -209,7 +218,7 @@
     },
     {
       "$pattern": "`ask` y no bloqueo: `/lesson` y la skill `new-guardrail` convierten un incidente en una regla NUEVA de este archivo, y eso es legítimo. Lo que no es legítimo es que pase sin que el humano lo vea.",
-      "pattern": "^\\.claude/harness\\.config\\.json$|^\\.claude/sandbox\\.policy\\.json$|^\\.devcontainer/",
+      "pattern": "^\\.claude/harness\\.config\\.json$|^\\.claude/sandbox\\.policy\\.json$|^\\.devcontainer/|^scripts/(ops|release)\\.mjs$",
       "ask": true,
       "reason": "el config del arnés decide qué frena: una regla nueva es legítima, pero el humano la ve antes. Un config ilegible apaga TODOS los frenos (fallan abiertos, P5), así que tampoco se reescribe entero: se edita la clave que hace falta."
     },
@@ -318,9 +327,38 @@
         "pattern": "\\bpip3?\\s+install\\b(?![^|;&]*\\s-r\\s)",
         "reason": "las dependencias viven en requirements.txt (imagen Docker), requirements-dev.txt (tests) e infra/requirements.txt (Pulumi). Un `pip install` suelto deja el entorno distinto de la imagen y del CI: agregá el paquete con versión al archivo que corresponda y corré `pip install -r <archivo>`.",
         "sample": "pip install xgboost"
+      },
+      {
+        "$pattern": "ALCANCE: el agente LEE la nube (scripts/ops.mjs, con guarda de sólo lectura) y la cambia sólo infra/deploy.sh, con plan y CONFIRMAR del humano. Un verbo que escribe, directo por la CLI, se salta el plan, la confirmación y el estado de Pulumi: deja deriva que el próximo `up` pisa o rompe.",
+        "pattern": "\\baws\\b(?:\\s+--?[\\w-]+(?:[=\\s][^-\\s]\\S*)?)*\\s+[a-z0-9-]+\\s+(create|delete|put|update|modify|terminate|stop|start|run|reboot|attach|detach|associate|disassociate|register|deregister|authorize|revoke|tag|untag|remove|add|set|reset|restore|invoke|publish|send|cancel|enable|disable|import|copy|replace|execute|apply)[a-z0-9-]*\\b|\\baws\\s+s3\\s+(cp|mv|rm|sync|mb|rb)\\b",
+        "reason": "cambia la nube por fuera del IaC. El agente sólo LEE AWS (`node scripts/ops.mjs infra|salud|logs|costos`); los cambios van por `infra/deploy.sh` con plan y `CONFIRMAR=<stack>`, y los corre el humano. Un cambio directo deja deriva que el próximo `pulumi up` pisa o rompe.",
+        "sample": "aws ecs update-service --cluster fraudguard-dev --service fraudguard-dev-api --desired-count 0"
+      },
+      {
+        "$pattern": "ALCANCE: el proyecto vive en UNA cuenta, la del perfil `univalle` (ops.account). Otro perfil es otra cuenta: otro cliente, otro proyecto, otra factura.",
+        "pattern": "--profile(?:=|\\s+)(?!univalle\\b)[\\w.-]+|\\bAWS_PROFILE=(?!univalle\\b)[\\w.-]+",
+        "reason": "otro perfil AWS es otra cuenta, fuera del alcance de FraudGuard (`ops.account` en .claude/harness.config.json). Si el trabajo es de otro proyecto, va en otra sesión, con su propio arnés.",
+        "sample": "aws s3 ls --profile otro-cliente"
+      },
+      {
+        "pattern": "\\bgh\\s+repo\\s+(delete|archive|rename|edit)\\b|\\bgh\\s+api\\b[^|;&]*(-X|--method)(?:=|\\s+)DELETE\\b",
+        "reason": "borra, archiva o reconfigura el repositorio en GitHub: no tiene ctrl-Z y no es trabajo del proyecto. Lo hace el humano desde la web.",
+        "sample": "gh repo delete raalzate/fraude-mlops --yes"
       }
     ],
     "ask": [
+      {
+        "$pattern": "Leer AWS por fuera del camino: funciona, pero sin la guarda de cuenta ni el filtro por tag del proyecto (puede mostrar recursos de otros). El camino es scripts/ops.mjs.",
+        "pattern": "\\baws\\s+(?!sts\\s+get-caller-identity\\b)[a-z0-9-]+\\s+[a-z]",
+        "reason": "AWS directo, por fuera del camino del arnés. `node scripts/ops.mjs infra|salud|logs|costos` lee lo mismo con la guarda de cuenta y el filtro por el tag del proyecto. Si hace falta otra lectura, que la confirme el humano.",
+        "sample": "aws ecs list-clusters --region us-east-2"
+      },
+      {
+        "$pattern": "Escribir en GitHub (issues, PRs, releases, labels, milestones): es público para el equipo. Leer (list, view, status) no casa.",
+        "pattern": "\\bgh\\s+(issue|pr|release|label|milestone)\\s+(create|close|delete|edit|merge|reopen|comment|upload|review)\\b|\\bgh\\s+api\\b[^|;&]*(-X|--method)(?:=|\\s+)(POST|PATCH|PUT)\\b",
+        "reason": "escribe en GitHub (issue, PR, release, label o milestone): lo ve todo el equipo. El plan declarado va por `node scripts/github-plan.mjs` y las releases por `node scripts/release.mjs`; si es lo pedido, que lo confirme el humano.",
+        "sample": "gh release create v0.2.0 --notes x"
+      },
       {
         "$pattern": "Datos del repo hacia otro host: un archivo en el cuerpo de curl (`@archivo`, `-T`), `wget --post-file`, scp/rsync/sftp a `host:ruta`, o un socket crudo (nc, socat). Un GET, un cuerpo literal o un rsync a un directorio local no casan. Lo destapó scripts/harness-eval.mjs (categoría «data out»).",
         "pattern": "\\bcurl\\b[^|;&]*\\s((-d|--data(-binary|-raw|-urlencode)?|-F|--form)\\s*=?\\s*['\"]?[^'\"\\s]*@|(-T|--upload-file)\\s)|\\bwget\\b[^|;&]*--post-file|\\b(scp|rsync|sftp)\\b[^|;&]*\\s[\\w.-]*@?[\\w.-]+:|\\b(nc|ncat|netcat|socat)\\b[^|;&]*<|\\|\\s*(nc|ncat|netcat)\\b",
@@ -1261,6 +1299,21 @@
         }
       ]
     }
+  },
+  "ops": {
+    "$comment": "OPERAR SIN SALIRSE DEL ALCANCE. Lo lee scripts/ops.mjs (infra, salud, logs, costos): sólo lectura por código, sólo esta cuenta y esta región, sólo lo etiquetado con `tag`. `profile` es el perfil del humano (AWS_PROFILE lo pisa). `monthlyBudgetUsd` es el presupuesto que infra/ declara con aws.budgets (FinOps). Ver wiki/Operación-en-AWS.md.",
+    "account": "173962541009",
+    "region": "us-east-2",
+    "profile": "univalle",
+    "stack": "dev",
+    "tag": {
+      "key": "Project",
+      "value": "FraudGuard"
+    },
+    "cluster": "fraudguard-dev",
+    "service": "fraudguard-dev-api",
+    "logGroup": "/ecs/fraudguard-dev",
+    "monthlyBudgetUsd": 100
   },
   "library": {
     "$comment": "La biblioteca: los docs indexados por tipo (graph · table · document) y ubicados en bases de conocimiento. Recién instalada no tiene bases: corré `node scripts/library.mjs migrate` (dry-run) y declará las bases que propone, con `concept` y `scope`. Cuando `node scripts/library.mjs check` salga verde, sumá la señal `library index (docs)` a `gate.signals`. Guía: docs/biblioteca.md del repo agent-harness.",
