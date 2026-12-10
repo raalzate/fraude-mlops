@@ -1,0 +1,18 @@
+{
+  "$comment": "La caja para correr el agente DESATENDIDO (p. ej. `claude -p` en un ciclo largo): usuario sin root, firewall de salida con allowlist (sin AWS), el repo montado y nada más del host — ni ~/.aws, ni ~/.ssh, ni .env. Lo valida scripts/sandbox-check.mjs.",
+  "name": "fraudguard-sandbox",
+  "build": { "dockerfile": "Dockerfile" },
+  "runArgs": ["--cap-add=NET_ADMIN", "--cap-add=NET_RAW"],
+  "remoteUser": "agente",
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=delegated",
+  "mounts": [],
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/agente/.claude"
+  },
+  "postCreateCommand": "python -m venv proyect/.venv && proyect/.venv/bin/pip install -q -r proyect/requirements-dev.txt && python -m venv infra/venv && infra/venv/bin/pip install -q -r infra/requirements-dev.txt && git config core.hooksPath .githooks",
+  "postStartCommand": "sudo /usr/local/bin/init-firewall.sh",
+  "customizations": {
+    "vscode": { "extensions": ["anthropic.claude-code", "ms-python.python"] }
+  }
+}

@@ -39,3 +39,10 @@ Síntoma: al portar el arnés, pytest lanzado desde la raíz del repo falla con 
 Causa:   el gate corre cada señal desde la raíz y sin shell; el código y sus rutas relativas viven en `proyect/`.
 Regla:   toda señal del stack Python pasa por `node scripts/en-app.mjs`, que fija el directorio.
 Mecanismo: el self-test (`node scripts/harness-selftest.mjs`) rechaza señales con shell, y pytest falla sin el directorio correcto.
+
+### GOTCHA: el sandbox tumba el self-test del arnés
+
+Síntoma: con el sandbox recién aplicado, el gate sale rojo en `harness self-test` con `listen EPERM: operation not permitted 127.0.0.1`.
+Causa:   el self-test levanta un servidor local para probar el panel, y el sandbox de Claude Code prohíbe abrir puertos aunque sean de 127.0.0.1.
+Regla:   la política declara `network.allowLocalBinding: true` (sólo puertos locales; la red hacia afuera sigue limitada a `allowedDomains`).
+Mecanismo: el gate completo corrido dentro de la caja (`node scripts/gate.mjs`) y la señal `sandbox` (`node scripts/sandbox-check.mjs`), que exige que settings.json coincida con la política.

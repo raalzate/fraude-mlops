@@ -1,0 +1,30 @@
+{
+  "$comment": "La política de sandbox del agente, declarada. Se aplica en DOS puntos: el sandbox de Claude Code (bloque `sandbox` de .claude/settings.json, lo escribe el HUMANO con `node scripts/sandbox-apply.mjs --apply`: el agente no puede editar su propio cableado) y el firewall del devcontainer (.devcontainer/allowlist.txt). `node scripts/sandbox-check.mjs` (señal del gate) verifica que los dos coincidan con esta política. Los hooks frenan comandos CONOCIDOS por patrón; el sandbox frena lo DESCONOCIDO por frontera: escritura sólo en el repo, red sólo a estos hosts, sin leer credenciales. Sin AWS a propósito: desplegar es del humano (P7). `allowLocalBinding`: el self-test del arnés levanta un servidor en 127.0.0.1 para probar el panel; sin él, el gate se cae con `listen EPERM` dentro de la caja (sólo puertos locales: no abre red hacia afuera).",
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [],
+    "network": {
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org"
+      ]
+    },
+    "filesystem": {
+      "denyRead": [
+        "~/.aws",
+        "~/.ssh",
+        "~/.config/gh",
+        "~/.pulumi"
+      ]
+    }
+  }
+}

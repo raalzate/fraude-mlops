@@ -73,6 +73,14 @@
         "why": "la wiki usa [[Enlaces]] y cita rutas del código que el link-check de docs no entiende: un enlace roto, una página huérfana o una ruta movida (infra, tests) sólo se ven acá"
       },
       {
+        "name": "sandbox",
+        "command": [
+          "node",
+          "scripts/sandbox-check.mjs"
+        ],
+        "why": "los hooks frenan comandos CONOCIDOS por patrón; lo desconocido lo frena el sandbox (red, escritura, credenciales). Esta señal verifica que la caja exista, que no tenga comodines ni AWS ni escape, y que el sandbox de Claude Code y el firewall del devcontainer apliquen la MISMA política"
+      },
+      {
         "name": "worktrees out of sight",
         "command": [
           "node",
@@ -201,7 +209,7 @@
     },
     {
       "$pattern": "`ask` y no bloqueo: `/lesson` y la skill `new-guardrail` convierten un incidente en una regla NUEVA de este archivo, y eso es legítimo. Lo que no es legítimo es que pase sin que el humano lo vea.",
-      "pattern": "^\\.claude/harness\\.config\\.json$",
+      "pattern": "^\\.claude/harness\\.config\\.json$|^\\.claude/sandbox\\.policy\\.json$|^\\.devcontainer/",
       "ask": true,
       "reason": "el config del arnés decide qué frena: una regla nueva es legítima, pero el humano la ve antes. Un config ilegible apaga TODOS los frenos (fallan abiertos, P5), así que tampoco se reescribe entero: se edita la clave que hace falta."
     },
@@ -300,6 +308,11 @@
         "pattern": "\\bdeploy\\.sh\\s+destroy\\b|\\bmake\\b[^|;&]*\\bdestroy\\b",
         "reason": "`deploy.sh destroy` / `make destroy` corren `pulumi destroy --yes`: borran ALB, Fargate, S3 con los modelos y DynamoDB con el log de predicciones. No es tarea de agente: lo hace el humano después de la presentación.",
         "sample": "bash deploy.sh destroy"
+      },
+      {
+        "pattern": "\\bsandbox-apply\\.mjs\\b[^|;&]*--apply",
+        "reason": "aplicar la política de sandbox escribe `.claude/settings.json`: un agente que se configura su propia caja no está en una caja. Lo corre el humano (`! node scripts/sandbox-apply.mjs --apply`); el agente puede correr el dry-run.",
+        "sample": "node scripts/sandbox-apply.mjs --apply"
       },
       {
         "pattern": "\\bpip3?\\s+install\\b(?![^|;&]*\\s-r\\s)",

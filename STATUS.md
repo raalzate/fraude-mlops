@@ -16,6 +16,9 @@ con un comando**; lo que se supone va en "deuda conocida".
 | Link-check de docs | `node scripts/docs-linkcheck.mjs` | verde |
 | Lint de convenciones | `node scripts/repo-lint.mjs` | verde — PUREZA, DEPS, FUENTEUNICA, 3 INVARIANTE, 2 PATRON, INCIDENTE |
 | Artefactos | `node scripts/artifacts-check.mjs` | verde — el trabajo vive en GitHub Issues |
+| Plan de GitHub | `node scripts/github-plan.mjs check` | verde — 12 labels, 5 milestones, 7 issues, todas con milestone |
+| Wiki | `node scripts/wiki-sync.mjs check` | verde — 13 páginas, sin huérfanas ni rutas rotas |
+| Sandbox | `node scripts/sandbox-check.mjs` | verde — política aplicada en Claude Code y devcontainer alineado |
 | Costo del arnés | `node scripts/hooks-timing.mjs` | verde — bajo presupuesto de 400 ms |
 | ruff | `node scripts/en-app.mjs ruff check .` | verde |
 | pytest + cobertura | `node scripts/en-app.mjs python -m pytest -q --cov=src --cov=app --cov=monitor --cov-fail-under=75` | verde — 56 pruebas, cobertura 80 %, champion sobre el piso de calidad |

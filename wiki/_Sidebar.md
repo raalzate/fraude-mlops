@@ -13,4 +13,5 @@
 **Proceso**
 - [[Arnés y proceso de desarrollo]]
 - [[Trabajo en GitHub]]
+- [[Sandbox]]
 - [[Estado del proyecto]]

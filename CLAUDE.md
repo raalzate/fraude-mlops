@@ -51,6 +51,13 @@ infra/                   el OTRO proyecto: IaC en Pulumi (Python) + mocks, deplo
 scripts/, .claude/, .githooks/   el arnés (node)
 ```
 
+## Sandbox
+
+El agente trabaja en una caja (`.claude/sandbox.policy.json`): red sólo a GitHub/PyPI/npm, sin AWS,
+sin leer `~/.aws` ni `~/.ssh`. La aplica el humano (`! node scripts/sandbox-apply.mjs --apply`);
+para correr desatendido, `.devcontainer/`. Si un comando necesita salir de la caja, se le pide al
+humano: no se busca el rodeo.
+
 ## Reglas de desarrollo
 
 - **Las dependencias van `app/` y `monitor/` → `src/`, nunca al revés.** `src/` no importa FastAPI,

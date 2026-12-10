@@ -19,6 +19,7 @@ y CI (`.github/workflows/ci.yml`).
 | convention lint | `node scripts/repo-lint.mjs` | las reglas de este repo que ningún compilador ve |
 | artifacts in place | `node scripts/artifacts-check.mjs` | un plan suelto en el repo cuando el trabajo vive en el gestor |
 | github plan | `node scripts/github-plan.mjs check` | una issue sin milestone o un label que GitHub descarta en silencio ([github.md](github.md)) |
+| sandbox | `node scripts/sandbox-check.mjs` | una caja laxa (comodines, AWS, escape a sin-sandbox) o el sandbox de Claude Code y el devcontainer con políticas distintas |
 | wiki | `node scripts/wiki-sync.mjs check` | un `[[Enlace]]` sin página, una página huérfana o una ruta del código que ya no existe (fuente en `wiki/`) |
 | ruff | `node scripts/en-app.mjs ruff check .` | imports muertos, nombres indefinidos y sentencias mal formadas que sólo explotan en runtime o en la tarea Fargate |
 | pytest | `node scripts/en-app.mjs python -m pytest -q --cov=… --cov-fail-under=75` | comportamiento por capa, champion sobre el piso de calidad de `config.yml` y cobertura ≥ 75 % (ver wiki «Validaciones y pruebas») |
