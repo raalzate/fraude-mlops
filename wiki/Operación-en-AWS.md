@@ -50,6 +50,27 @@ Buenas prácticas de IaC que `deploy.sh` hace cumplir (probadas en `infra/test_i
 - **Estado en S3 versionado y sin acceso público**; el stack de configuración (`Pulumi.dev.yaml`)
   se versiona.
 
+## Ambientes: crear y destruir `dev` y `prod`
+
+Un solo programa Pulumi, un stack por ambiente. `STACK` elige el stack (default `dev`) y prefija
+todos los recursos (`fraudguard-dev-…`, `fraudguard-prod-…`): los dos conviven en la misma cuenta
+sin pisarse. `CONFIRMAR` tiene que nombrar **ese** stack.
+
+| | `dev` | `prod` |
+|---|---|---|
+| Plan | `node scripts/deploy.mjs aws-dev` | `node scripts/deploy.mjs aws-prod` |
+| Crear / actualizar | `cd infra && CONFIRMAR=dev bash deploy.sh` | `cd infra && STACK=prod CONFIRMAR=prod ALERT_EMAIL=… bash deploy.sh` |
+| Jobs bajo demanda | `bash infra/scripts/run_job.sh train` | `STACK=prod bash infra/scripts/run_job.sh train` |
+| Destruir (humano) | `cd infra && CONFIRMAR=dev bash deploy.sh destroy` | `cd infra && STACK=prod CONFIRMAR=prod bash deploy.sh destroy` |
+
+`aws-prod` no declara `requires`, así que rigen **todas** las precondiciones de `deploy.mjs`,
+incluida `synced`: a prod llega lo que está en `origin/main` y pasó el gate. El destroy no deja
+huérfanos (bucket con `force_destroy`, ECR con `force_delete`, DynamoDB sin protección contra
+borrado: `test_destruir_no_deja_recursos_huerfanos`); sólo queda el bucket del estado de Pulumi,
+a propósito, para poder recrear el ambiente. `run_job.sh` entra al backend y selecciona `STACK`
+antes de leer outputs (`test_run_job_opera_sobre_el_stack_pedido`): un reentrenamiento nunca cae
+en «el último stack seleccionado».
+
 ## Operar: ver la infraestructura, la salud, los logs y los costos
 
 Un solo camino para **mirar** la nube: `scripts/ops.mjs`. Configuración en el bloque `ops` de

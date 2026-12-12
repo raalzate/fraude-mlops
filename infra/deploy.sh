@@ -6,6 +6,7 @@
 #   CONFIRMAR=dev bash deploy.sh            -> aplica el plan en el stack `dev`
 #   bash deploy.sh destroy                  -> muestra qué se borraría y se detiene
 #   CONFIRMAR=dev bash deploy.sh destroy    -> elimina todos los recursos del stack `dev`
+#   STACK=prod CONFIRMAR=prod bash deploy.sh [destroy]  -> lo mismo sobre el stack `prod`
 #
 # Por qué CONFIRMAR con el NOMBRE del stack: aplicar y destruir no tienen ctrl-Z, y `!` en Claude
 # Code no es interactivo (no puede contestar el «¿continuar?» de Pulumi). Escribir el nombre del
@@ -138,5 +139,5 @@ curl -s -X POST "$URL/predict" -H 'Content-Type: application/json' -d @"$APP/sam
 echo
 echo "API:        $URL      (demo web en /, documentación en /docs)"
 echo "Dashboard:  $(pulumi stack output dashboard_url)"
-echo "Reentrenar: bash $INFRA/scripts/run_job.sh train"
-echo "Drift:      bash $INFRA/scripts/run_job.sh drift"
+echo "Reentrenar: STACK=$STACK bash $INFRA/scripts/run_job.sh train"
+echo "Drift:      STACK=$STACK bash $INFRA/scripts/run_job.sh drift"

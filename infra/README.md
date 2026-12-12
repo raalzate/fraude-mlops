@@ -33,3 +33,7 @@ bash scripts/run_job.sh train
 bash deploy.sh destroy                         # muestra qué borraría y se detiene
 CONFIRMAR=dev bash deploy.sh destroy           # al terminar: borra el stack dev
 ```
+
+Producción es otro stack del mismo programa: `STACK=prod` delante de cada comando, y
+`CONFIRMAR=prod` para aplicar o destruir (`STACK=prod bash scripts/run_job.sh train` para los jobs).
+Detalle en la wiki, página «Operación en AWS».

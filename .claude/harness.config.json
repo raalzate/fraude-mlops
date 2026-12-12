@@ -1243,6 +1243,25 @@
           "gate"
         ],
         "env": []
+      },
+      "aws-prod": {
+        "description": "AWS, stack `prod`: el mismo programa Pulumi que aws-dev, con recursos prefijados fraudguard-prod. Sin `requires` rigen TODAS las precondiciones, incluida `synced`: lo que llega a prod es lo que está en origin/main. Destruir lo hace el humano: `cd infra && STACK=prod CONFIRMAR=prod bash deploy.sh destroy`.",
+        "command": [
+          "env",
+          "STACK=prod",
+          "bash",
+          "infra/deploy.sh"
+        ],
+        "planCommand": [
+          "env",
+          "STACK=prod",
+          "bash",
+          "infra/deploy.sh",
+          "preview"
+        ],
+        "approval": "human",
+        "branch": "main",
+        "env": []
       }
     },
     "$passExamples": "Lo que NO puede pedir permiso: leer el estado de cada nube. Es la mitad del pedido original («Claude Code está bloqueando mucho»): un freno que pregunta por un `kubectl get pods` se contesta sin leer. El self-test corre cada uno contra el hook y exige que no opine (P3).",
