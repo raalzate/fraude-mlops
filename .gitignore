@@ -1,0 +1,29 @@
+# Python: entornos y cachés (se regeneran)
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+.coverage.*
+.mypy_cache/
+.ruff_cache/
+
+# Derivados del proyecto
+proyect/reports/
+infra/venv
+infra/.pytest_cache/
+mlruns/
+
+.DS_Store
+*.log
+
+# Índice de símbolos de Serena: caché local de una herramienta, no del repo.
+.serena/
+
+# Índice del código (codegraph): derivado, se reconstruye con `codegraph init`.
+.codegraph/
+
+# Worktrees que crea Claude Code para un subagente con `isolation: worktree` (el `coder`, `/code`).
+.claude/worktrees/
+.cache/

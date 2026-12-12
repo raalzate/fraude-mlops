@@ -1,0 +1,96 @@
+{
+  "$comment": "El plan de trabajo de FraudGuard en GitHub, declarado. Lo lee scripts/github-plan.mjs: `check` lo valida sin red (señal del gate), `plan` muestra la diferencia contra GitHub y `apply` la crea (idempotente: por título). Milestone = release o frente de trabajo con fecha; issue = una unidad cerrable con criterios de aceptación. Política: ninguna issue nace sin milestone.",
+  "repo": "raalzate/fraude-mlops",
+  "labels": [
+    { "name": "sdd:feature", "color": "5319E7", "description": "Feature de la ruta SDD (la spec vive en el cuerpo de la issue)" },
+    { "name": "sdd:task", "color": "5319E7", "description": "Tarea de una feature SDD" },
+    { "name": "bug", "color": "D73A4A", "description": "Algo que ya existía dejó de funcionar" },
+    { "name": "gotcha", "color": "B60205", "description": "Incidente registrado en docs/gotchas.md" },
+    { "name": "adr", "color": "0E8A16", "description": "Decisión de arquitectura (docs/decisions/)" },
+    { "name": "incidente-modelo", "color": "FBCA04", "description": "Drift, caída de métricas o decisión errada del modelo en producción" },
+    { "name": "area:modelo", "color": "C5DEF5", "description": "src/ — features, entrenamiento, champion/challenger" },
+    { "name": "area:api", "color": "C5DEF5", "description": "app/ — FastAPI /predict, /health, /model" },
+    { "name": "area:monitor", "color": "C5DEF5", "description": "monitor/ — PSI, reporte y alerta de drift" },
+    { "name": "area:infra", "color": "C5DEF5", "description": "infra/ — Pulumi: ALB, ECS Fargate, S3, DynamoDB, SNS" },
+    { "name": "area:arnes", "color": "C5DEF5", "description": "El arnés: gate, hooks, constitución, CI" },
+    { "name": "area:docs", "color": "C5DEF5", "description": "Wiki, README y docs/" }
+  ],
+  "milestones": [
+    {
+      "title": "v0.1.0 — Prototipo Taller 3",
+      "state": "closed",
+      "description": "API de scoring (APROBAR / REVISAR / BLOQUEAR), entrenamiento semanal champion/challenger, drift diario por PSI y despliegue en ECS Fargate con Pulumi. Entrega del Taller 3."
+    },
+    {
+      "title": "Arnés — de código sin arnés a código con arnés",
+      "state": "open",
+      "description": "Instalación por etapas, un commit (y un tag etapa-N) por etapa: estructura, arnés base, GitHub, wiki, infra como proyecto propio, validaciones y sandbox."
+    },
+    {
+      "title": "Documentación — wiki y README",
+      "state": "open",
+      "description": "Wiki pública del proyecto (contexto, arquitectura, ciclo MLOps, arnés, operación) versionada en wiki/ y publicada con scripts/wiki-sync.mjs."
+    },
+    {
+      "title": "v0.2.0 — Calidad del modelo verificada",
+      "state": "open",
+      "description": "Lo que hoy decide un humano mirando metrics.json pasa a ser señal: pisos de ROC-AUC / PR-AUC / recall en config.yml, contrato de la API y cobertura mínima."
+    },
+    {
+      "title": "v0.3.0 — Drift con tráfico real",
+      "state": "open",
+      "description": "El monitoreo deja de leer el CSV sintético de producción y mide PSI sobre el log de predicciones de DynamoDB."
+    }
+  ],
+  "issues": [
+    {
+      "title": "arnés · etapa 3 — milestones, labels e issues como plan de trabajo",
+      "milestone": "Arnés — de código sin arnés a código con arnés",
+      "labels": ["area:arnes"],
+      "state": "closed",
+      "body": "## Problema\n\nEl trabajo vivía en la cabeza del equipo: sin milestones ni issues no hay forma de saber qué entra en cada release ni de enlazar un commit con su porqué.\n\n## Arreglo\n\n- `.github/plan.json` declara labels, milestones e issues semilla.\n- `scripts/github-plan.mjs` los valida sin red (señal del gate) y los crea con `apply`.\n- Plantillas de issue (feature SDD, bug, incidente de modelo) y de PR.\n- `scripts/sdd-github.mjs` (portado de emma-desktop): issue madre + issues de tarea, siempre con milestone.\n\n## Criterios de aceptación\n\n- [ ] `node scripts/github-plan.mjs check` verde y en el gate.\n- [ ] `node scripts/github-plan.mjs plan` muestra la diferencia contra GitHub sin escribir.\n- [ ] Ninguna issue del plan sin milestone ni con labels fuera del plan."
+    },
+    {
+      "title": "arnés · etapa 4 — documentación en la wiki, versionada y verificada",
+      "milestone": "Documentación — wiki y README",
+      "labels": ["area:docs", "area:arnes"],
+      "state": "open",
+      "body": "## Problema\n\nLa documentación del proyecto estaba repartida entre README, PDF y pptx: nadie sabe cuál manda y los enlaces se rompen sin que nada se ponga rojo.\n\n## Arreglo\n\n- Fuente de la wiki en `wiki/` (Home, _Sidebar, páginas por tema).\n- `scripts/wiki-sync.mjs check` (gate): todo `[[enlace]]` resuelve y toda página está en el sidebar.\n- `scripts/wiki-sync.mjs publish` la empuja a `<repo>.wiki.git` (dry-run por defecto).\n\n## Criterios de aceptación\n\n- [ ] `node scripts/wiki-sync.mjs check` verde y en el gate.\n- [ ] README enlaza a la wiki."
+    },
+    {
+      "title": "arnés · etapa 5 — la infraestructura como código es un proyecto propio",
+      "milestone": "Arnés — de código sin arnés a código con arnés",
+      "labels": ["area:infra", "area:arnes"],
+      "state": "open",
+      "body": "## Problema\n\nPulumi vivía dentro del proyecto Python: mismas dependencias en el mismo árbol, y nada impedía que la app importara infraestructura o al revés.\n\n## Arreglo\n\n- `infra/` en la raíz: su requirements, sus tests, su README.\n- Contrato entre proyectos: la infra sólo conoce `proyect/Dockerfile` como contexto de build.\n- Regla PUREZA para `infra/` (no importa `src`, `app`, `monitor`) y señal de gate propia.\n\n## Criterios de aceptación\n\n- [ ] Gate con una señal por proyecto (app, infra).\n- [ ] `node scripts/repo-lint.mjs` frena un import de la app desde infra."
+    },
+    {
+      "title": "arnés · etapa 6 — validaciones y pruebas por capa",
+      "milestone": "v0.2.0 — Calidad del modelo verificada",
+      "labels": ["area:modelo", "area:api", "area:arnes"],
+      "state": "open",
+      "body": "## Problema\n\n5 pruebas cubrían el camino feliz. La calidad del modelo, el esquema de los datos y el contrato de la API no los verificaba ninguna máquina.\n\n## Arreglo\n\n- Pruebas por capa: features, storage offline, drift, API (contrato y validación), datos (esquema).\n- Piso de calidad del champion leído de `config.yml` (`quality:`).\n- Cobertura mínima como señal (P3 pasa de REVIEW a BLOCKING).\n\n## Criterios de aceptación\n\n- [ ] `pytest --cov` con piso declarado en el gate.\n- [ ] Un champion bajo el piso de PR-AUC pone el gate rojo."
+    },
+    {
+      "title": "arnés · etapa 7 — sandbox: el agente trabaja en una caja",
+      "milestone": "Arnés — de código sin arnés a código con arnés",
+      "labels": ["area:arnes"],
+      "state": "open",
+      "body": "## Problema\n\nLos hooks frenan comandos conocidos; lo desconocido (un script que escribe fuera del repo o llama a un host cualquiera) pasa.\n\n## Arreglo\n\n- Sandbox de Claude Code: escritura sólo en el repo, red sólo a hosts declarados, sin leer secretos.\n- Devcontainer con firewall de salida para correr el agente desatendido.\n- `scripts/sandbox-check.mjs` (gate): la configuración del sandbox existe y no tiene comodines.\n\n## Criterios de aceptación\n\n- [ ] `node scripts/sandbox-check.mjs` verde y en el gate.\n- [ ] Un `curl` a un host no declarado falla dentro del sandbox."
+    },
+    {
+      "title": "modelo — piso de PR-AUC y recall del champion en config.yml",
+      "milestone": "v0.2.0 — Calidad del modelo verificada",
+      "labels": ["sdd:feature", "area:modelo"],
+      "state": "open",
+      "body": "## Problema\n\nUn modelo peor puede quedar registrado como champion si nadie mira `metrics.json`.\n\n## Criterios de aceptación\n\n- [ ] `config.yml` declara `quality.min_pr_auc`, `quality.min_roc_auc` y `quality.min_recall_review`.\n- [ ] La prueba de calidad lee esos pisos por clave (FUENTEUNICA) y falla con el champion bajo el piso."
+    },
+    {
+      "title": "monitor — PSI sobre el log de predicciones de DynamoDB",
+      "milestone": "v0.3.0 — Drift con tráfico real",
+      "labels": ["sdd:feature", "area:monitor"],
+      "state": "open",
+      "body": "## Problema\n\nEl drift diario compara contra `data/production.csv`, un lote sintético fijo: en producción nunca va a mostrar el drift real.\n\n## Criterios de aceptación\n\n- [ ] `monitor/drift.py` lee la ventana de las últimas 24 h del log de predicciones (sin BUCKET: disco local).\n- [ ] Prueba offline con un log sintético que trae drift en `canal`."
+    }
+  ]
+}

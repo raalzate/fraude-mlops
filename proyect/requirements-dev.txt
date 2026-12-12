@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest
+pytest-cov==7.0.0   # piso de cobertura como señal del gate (P3)
+httpx
+ruff
+bandit==1.8.6      # SAST: patrones inseguros en src/, app/, monitor/ (señal del gate)
+pip-audit==2.9.0   # dependencias de la imagen con vulnerabilidades conocidas (señal del gate)
+mlflow-skinny   # tracking local de experimentos (opcional, como en el Taller 3)

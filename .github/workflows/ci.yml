@@ -1,0 +1,55 @@
+# CI corre EL MISMO gate que el humano y que el agente. Si CI verifica algo distinto de lo que
+# verifica el desarrollador, una de las dos señales miente.
+#
+# Plantilla del arnés: agregá el setup de TU stack antes del paso del gate. El arnés en sí sólo
+# necesita `node` y `bash` — y los necesita también acá, no sólo en la máquina del equipo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── El stack del proyecto: Python 3.13 (el mismo de la imagen Docker) ──
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            proyect/requirements*.txt
+            infra/requirements*.txt
+      - name: dependencias de la app (runtime + test + lint)
+        run: pip install -r proyect/requirements-dev.txt
+
+      # ── El segundo proyecto: la IaC tiene su propio venv (sus deps no entran a la imagen).
+      #    Sin él, la señal «infra: pulumi mocks» sale OMITIDA, y omitido no es verde.
+      - name: dependencias de la infra (Pulumi + pytest)
+        run: |
+          python -m venv infra/venv
+          infra/venv/bin/pip install -r infra/requirements-dev.txt
+
+      # ── El arnés (sin dependencias: no hace falta `npm ci`) ────────────────
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: gate
+        run: node scripts/gate.mjs
+
+      # El panel del arnés de esta corrida, como artefacto (docs/panel.md). Corre aunque el gate
+      # salga rojo: es justo cuando más sirve mirarlo.
+      - name: panel
+        if: always()
+        run: node scripts/panel/generar.mjs --salida "${{ runner.temp }}/panel"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: panel-del-arnes
+          path: ${{ runner.temp }}/panel

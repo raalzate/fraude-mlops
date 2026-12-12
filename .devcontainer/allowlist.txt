@@ -1,0 +1,27 @@
+# Hosts a los que el agente puede salir desde el devcontainer. TODO lo demás se rechaza
+# (iptables con política DROP, ver init-firewall.sh). Uno por línea; sin comodines.
+#
+# Lo que NO está, a propósito:
+#   - *.amazonaws.com: el agente en la caja no puede desplegar ni leer la cuenta AWS, aunque
+#     alguien deje credenciales montadas. Desplegar es del humano (P7), y acá es físico.
+#   - pastebins, almacenamiento genérico, cualquier host "por si acaso".
+#
+# Lo valida `node scripts/sandbox-check.mjs` (señal del gate).
+
+# El modelo y la telemetría mínima de Claude Code
+api.anthropic.com
+statsig.anthropic.com
+
+# Forja: clonar, push a ramas, gh (issues, PR, wiki)
+github.com
+api.github.com
+codeload.github.com
+objects.githubusercontent.com
+raw.githubusercontent.com
+
+# Dependencias de los dos proyectos (pip -r requirements*.txt)
+pypi.org
+files.pythonhosted.org
+
+# El CLI de Claude Code y node
+registry.npmjs.org

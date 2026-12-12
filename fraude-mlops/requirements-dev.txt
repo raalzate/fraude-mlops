@@ -1,4 +1,0 @@
--r requirements.txt
-pytest
-httpx
-mlflow-skinny   # tracking local de experimentos (opcional, como en el Taller 3)

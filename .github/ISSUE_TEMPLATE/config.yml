@@ -1,0 +1,3 @@
+# Sin issues en blanco: cada issue entra por una plantilla que pide lo que el arnés lee
+# (criterios de aceptación con `- [ ]`, que `scripts/task.mjs` convierte en evidencia).
+blank_issues_enabled: false

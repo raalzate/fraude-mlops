@@ -1,0 +1,1398 @@
+{
+  "$comment": "Config DE ARRANQUE del arnés. Es el ÚNICO archivo específico del repo: los hooks y los scripts leen de acá. Llenar en este orden: gate.signals → protectedPaths → bash.deny → purity/patterns. Referencia completa de cada clave: docs/config-reference.md del repo agent-harness.",
+  "$arranque": "El self-test va a estar ROJO recién instalado: las claves con placeholders (`<ruta del registro>`, `<archivo>`, `src/lib`) apuntan a la nada a propósito. Ese rojo es el MAPA de lo que falta llenar — cada línea nombra su clave. Lo que no aplique a este repo se BORRA, no se deja con el placeholder: una regla que apunta a la nada es peor que ninguna.",
+  "gate": {
+    "$comment": "OBLIGATORIO Y VACÍO A PROPÓSITO. Nadie de afuera sabe cuáles son las señales reales de este repo: leé su manifiesto y su CI, y escribilas acá. Cada señal declara `why` (por qué NO la cubre otra señal): una señal sin motivo es una señal que nadie va a defender cuando moleste. `fastSkip: true` = se omite en modo fast (típicamente el build). `skipIfMissing` = ruta que, si no existe, hace que la señal se reporte OMITIDA en vez de fallar.",
+    "$command": "Lo que el agente y los mensajes de error le dicen al humano que corra. El default funciona en cualquier repo Y EN CUALQUIER PLATAFORMA porque `scripts/gate.mjs` viene copiado y corre con el mismo node que ya necesitan los hooks; si le pusiste un alias en el manifiesto (npm, make, just), escribilo acá.",
+    "command": "node scripts/gate.mjs",
+    "fastCommand": "node scripts/gate.mjs fast",
+    "$retryCommand": "RETRY: sólo las señales que la última corrida dejó en rojo o abortadas. CHANGED: sólo las señales cuyo `paths` toca lo que cambió desde el último gate completo (sin `paths`, la señal corre siempre). Los dos son señal de DESARROLLO, no entregable. Carriles (`lanes`), cerrojo (`lock`), límite por señal (`signalTimeoutMinutes`) y caché por `paths`: docs/config-reference.md.",
+    "retryCommand": "node scripts/gate.mjs retry",
+    "changedCommand": "node scripts/gate.mjs changed",
+    "marker": ".git/gate-dirty",
+    "codeGlobs": [
+      "proyect/",
+      "infra/"
+    ],
+    "$codeExtensions": "Qué extensión cuenta como CÓDIGO: con eso `post-edit-check` decide si marca el gate y corre el lint del archivo tocado. Si el instalador aplicó un perfil de stack, esta lista ya viene bien; si la dejás vacía, el hook usa un superconjunto agnóstico (todos los lenguajes que conoce).",
+    "codeExtensions": [
+      ".py",
+      ".pyi"
+    ],
+    "$installHooksCommand": "El comando que instala los hooks de git en ESTE repo. Un aviso que nombra un comando inexistente se ignora, y con él se ignora el resto del aviso.",
+    "installHooksCommand": "git config core.hooksPath .githooks",
+    "signals": [
+      {
+        "name": "harness self-test",
+        "command": [
+          "node",
+          "scripts/harness-selftest.mjs"
+        ],
+        "why": "un hook roto o un config que apunta a la nada fallan en silencio: ninguna otra señal los ve"
+      },
+      {
+        "name": "docs link-check",
+        "command": [
+          "node",
+          "scripts/docs-linkcheck.mjs"
+        ],
+        "why": "mover un archivo rompe punteros de la memoria del agente que nadie más mira"
+      },
+      {
+        "name": "convention lint",
+        "command": [
+          "node",
+          "scripts/repo-lint.mjs"
+        ],
+        "why": "las reglas de este repo que ningún compilador ve, con un comando que falla"
+      },
+      {
+        "name": "artifacts in place",
+        "command": [
+          "node",
+          "scripts/artifacts-check.mjs"
+        ],
+        "why": "un plan suelto en el repo cuando el trabajo vive en el gestor parte el registro en dos"
+      },
+      {
+        "name": "github plan",
+        "command": [
+          "node",
+          "scripts/github-plan.mjs",
+          "check"
+        ],
+        "why": "el plan de trabajo (.github/plan.json + plantillas de issue) se valida sin red: una issue sin milestone o un label que GitHub descarta en silencio no los ve ninguna otra señal"
+      },
+      {
+        "name": "wiki",
+        "command": [
+          "node",
+          "scripts/wiki-sync.mjs",
+          "check"
+        ],
+        "why": "la wiki usa [[Enlaces]] y cita rutas del código que el link-check de docs no entiende: un enlace roto, una página huérfana o una ruta movida (infra, tests) sólo se ven acá"
+      },
+      {
+        "name": "sandbox",
+        "command": [
+          "node",
+          "scripts/sandbox-check.mjs"
+        ],
+        "why": "los hooks frenan comandos CONOCIDOS por patrón; lo desconocido lo frena el sandbox (red, escritura, credenciales). Esta señal verifica que la caja exista, que no tenga comodines ni AWS ni escape, y que el sandbox de Claude Code y el firewall del devcontainer apliquen la MISMA política"
+      },
+      {
+        "name": "ops: sólo lectura y alcance",
+        "command": [
+          "node",
+          "scripts/ops.mjs",
+          "check"
+        ],
+        "why": "ops.mjs es el único camino del agente para mirar AWS: si su guarda dejara pasar un update/delete, o aceptara otra cuenta, el freno sería de papel. La señal muerde con cebos (update-service, s3 rm, terminate, otra cuenta) sin tocar la red"
+      },
+      {
+        "name": "release: convención y precondiciones",
+        "command": [
+          "node",
+          "scripts/release.mjs",
+          "check"
+        ],
+        "why": "una release es la promesa de que esa versión pasó el ciclo: milestone `vX.Y.Z — …` sin issues abiertas, desde main, árbol limpio y gate completo verde sobre ese HEAD. Si una precondición dejara de morder, se publicaría un commit que nadie verificó; la señal lo prueba con 11 cebos sin red"
+      },
+      {
+        "name": "worktrees out of sight",
+        "command": [
+          "node",
+          "scripts/worktree-check.mjs"
+        ],
+        "why": "un worktree dentro de la raíz que git no ignora lo leen todos los escaneos como propio, y el gate se pone rojo lejos de la causa; `/code` crea worktrees por diseño"
+      },
+      {
+        "name": "task: criteria and scope",
+        "command": [
+          "node",
+          "scripts/task.mjs",
+          "verify"
+        ],
+        "skipIfMissing": ".git/harness-task.json",
+        "countsAttempts": false,
+        "why": "el agente no puede ser la única fuente de evidencia de que terminó: re-ejecuta la evidencia de cada criterio de la tarea declarada y cruza lo cambiado contra el alcance. OMITIDA sin tarea activa"
+      },
+      {
+        "name": "code index (codegraph)",
+        "command": [
+          "codegraph",
+          "status"
+        ],
+        "skipIfMissing": ".codegraph",
+        "why": "el agente lee el repo con el índice, no a mano: sin él abre archivos de más y se pierde las relaciones (quién llama a quién, qué se rompe si toco esto). Un índice desincronizado miente peor que no tenerlo, y eso es lo que mira `codegraph status`. Mientras nadie corra `codegraph init` la señal sale OMITIDA — y omitido no es verde"
+      },
+      {
+        "name": "harness cost (hook latency)",
+        "command": [
+          "node",
+          "scripts/hooks-timing.mjs"
+        ],
+        "why": "ninguna otra señal mira lo que el arnés le cuesta al que lo usa, y un arnés caro no se discute: se desactiva entero. Sin `observability.budgetMs` la señal deja pasar sola"
+      },
+      {
+        "name": "ruff",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "ruff",
+          "check",
+          "."
+        ],
+        "why": "en Python no hay compilador: imports muertos, nombres indefinidos y sentencias mal formadas sólo explotan en runtime o en la tarea Fargate, y pytest no ejecuta scripts/ ni todas las ramas"
+      },
+      {
+        "name": "secretos",
+        "command": [
+          "node",
+          "scripts/secretos.mjs"
+        ],
+        "why": "el push protection de GitHub mira DESPUÉS del commit: un secreto que llegó a la historia ya hay que rotarlo. Esta señal revisa cada archivo versionado (claves AWS, tokens de GitHub/Slack, claves privadas, contraseñas literales) con autoprueba de cebos, sin red"
+      },
+      {
+        "name": "bandit (SAST)",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "python",
+          "-m",
+          "bandit",
+          "-q",
+          "-r",
+          "src",
+          "app",
+          "monitor",
+          "-ll"
+        ],
+        "why": "ruff mira estilo y errores, no seguridad: deserializar sin control, subprocess con shell, bind a 0.0.0.0 sin querer, yaml.load inseguro. bandit los busca en el código que corre en producción; severidad media o más es rojo"
+      },
+      {
+        "name": "pip-audit (dependencias)",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "python",
+          "-m",
+          "pip_audit",
+          "--progress-spinner",
+          "off",
+          "--cache-dir",
+          ".cache/pip-audit"
+        ],
+        "why": "una versión con CVE conocida es una puerta abierta aunque nuestro código esté perfecto. Audita el entorno instalado (las versiones exactas de requirements.txt más las herramientas): `-r` arma un venv temporal y actualiza pip, algo que dentro del sandbox no se puede. Consulta la base de vulnerabilidades de PyPI (red a pypi.org, permitida); la caché vive en proyect/.cache porque fuera del repo la caja no escribe"
+      },
+      {
+        "name": "pytest",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "python",
+          "-m",
+          "pytest",
+          "-q",
+          "--cov=src",
+          "--cov=app",
+          "--cov=monitor",
+          "--cov-report=term:skip-covered",
+          "--cov-fail-under=75"
+        ],
+        "why": "comportamiento por capa (features, storage offline, entrenamiento con piso de calidad, drift, contrato de la API, esquema de datos) y el champion registrado sobre el piso de config.yml; con piso de cobertura 75 % (medido 80 %): P3 deja de depender de la revisión. ruff no ejecuta nada"
+      },
+      {
+        "name": "infra: ruff",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "--proyecto",
+          "infra",
+          "ruff",
+          "check",
+          "."
+        ],
+        "why": "infra/ es OTRO proyecto con su propio árbol: la señal ruff de la app corre en proyect/ y no lo ve. Un nombre indefinido en __main__.py explota recién en `pulumi up`"
+      },
+      {
+        "name": "infra: pulumi mocks",
+        "command": [
+          "node",
+          "scripts/en-app.mjs",
+          "--proyecto",
+          "infra",
+          "venv-python",
+          "-m",
+          "pytest",
+          "-q",
+          "test_infra.py"
+        ],
+        "skipIfMissing": "infra/venv",
+        "why": "la infraestructura AWS (ALB, Fargate, S3, DynamoDB, SNS) sólo se ve en `pulumi up`, que cuesta dinero y minutos; los mocks de Pulumi la verifican offline. OMITIDA sin `infra/venv` (python3 -m venv infra/venv && infra/venv/bin/pip install -r infra/requirements-dev.txt) — omitido no es verde"
+      }
+    ]
+  },
+  "protectedPaths": [
+    {
+      "pattern": "^\\.env(?!\\.(example|sample|template)$)",
+      "reason": ".env* es la llave del reino: lo edita el humano, nunca el agente. La plantilla sin valores (`.env.example`) es documentación y sí se edita."
+    },
+    {
+      "pattern": "^(package-lock\\.json|yarn\\.lock|pnpm-lock\\.yaml|poetry\\.lock|go\\.sum|Cargo\\.lock)$",
+      "reason": "los lockfiles se regeneran con el gestor de paquetes, no se editan a mano."
+    },
+    {
+      "pattern": "^\\.git/",
+      "reason": "historia de git: fuera del alcance del agente."
+    },
+    {
+      "pattern": "^(node_modules|vendor|\\.venv)/",
+      "reason": "dependencias: se cambian por manifiesto + install."
+    },
+    {
+      "pattern": "^(build|dist|out|target|coverage)/",
+      "reason": "artefactos derivados: se regeneran, no se editan."
+    },
+    {
+      "$pattern": "El arnés no lo desarma el que está siendo frenado (docs/seguridad.md). `settings.json` decide qué hook corre; `settings.local.json`, qué permisos tiene el agente. `agentOnly`: se versionan, así que el pre-commit no frena al humano que los commitea.",
+      "pattern": "^\\.claude/(settings(\\.local)?\\.json$|hooks/)",
+      "agentOnly": true,
+      "reason": "el cableado del arnés: `settings.json` decide qué hook corre, `settings.local.json` qué permisos tiene el agente y `hooks/` qué frena cada hook. Si el agente los edita, apaga el freno que lo frena o se da permisos a sí mismo. Si un hook estorba, contale al humano cuál y por qué: lo cambia él."
+    },
+    {
+      "pattern": "^(\\.githooks/|scripts/(gate\\.(mjs|sh)|harness-selftest\\.mjs|repo-lint\\.mjs|hooks-install\\.mjs)$)",
+      "agentOnly": true,
+      "reason": "los frenos de git y el gate: un `pre-commit` que sale 0 o un gate que se saltea una señal da verde sin verificar nada. Si el gate estorba, se arregla el gate, pero lo arregla el humano (o lo aprueba): pedíselo con la señal y la línea que falla."
+    },
+    {
+      "$pattern": "`ask` y no bloqueo: `/lesson` y la skill `new-guardrail` convierten un incidente en una regla NUEVA de este archivo, y eso es legítimo. Lo que no es legítimo es que pase sin que el humano lo vea.",
+      "pattern": "^\\.claude/harness\\.config\\.json$|^\\.claude/sandbox\\.policy\\.json$|^\\.devcontainer/|^scripts/(ops|release)\\.mjs$",
+      "ask": true,
+      "reason": "el config del arnés decide qué frena: una regla nueva es legítima, pero el humano la ve antes. Un config ilegible apaga TODOS los frenos (fallan abiertos, P5), así que tampoco se reescribe entero: se edita la clave que hace falta."
+    },
+    {
+      "pattern": "^(\\.venv|venv|__pycache__|\\.tox|\\.mypy_cache|\\.pytest_cache)/",
+      "reason": "entorno y cachés: se regeneran, no se editan."
+    },
+    {
+      "pattern": "^(dist|build|\\.eggs)/|\\.egg-info/",
+      "reason": "artefactos de empaquetado: salen del build."
+    },
+    {
+      "pattern": "^proyect/models/",
+      "reason": "registro versionado de modelos (model.joblib, metrics.json, registry.json con el champion): lo escribe `python -m src.train` con la promoción champion/challenger. Editarlo a mano promueve un modelo que nadie evaluó."
+    },
+    {
+      "pattern": "^proyect/data/[^/]+\\.csv$",
+      "reason": "datos sintéticos generados por `python data/generate_data.py` (semilla fija). Se regeneran, no se editan: un CSV tocado a mano rompe la reproducibilidad del entrenamiento y del drift."
+    },
+    {
+      "pattern": "^infra/Pulumi\\.[^/]+\\.yaml$",
+      "reason": "configuración de un stack de Pulumi (región, correo de alertas, secretos cifrados): la escribe `pulumi config set` desde deploy.sh, no el agente."
+    },
+    {
+      "pattern": "^proyect/(reports|\\.pytest_cache)/|^infra/(venv|\\.pytest_cache)/|(^|/)__pycache__/",
+      "reason": "derivados: reportes de drift, cachés y el venv de infra se regeneran."
+    }
+  ],
+  "bash": {
+    "$comment": "Comandos irreversibles o que saltan la verificación. Agregá los propios de este stack (terraform apply, kubectl delete, drop de base, deploy directo a producción).",
+    "deny": [
+      {
+        "$pattern": "Las mismas rutas que `protectedPaths` cuida del arnés, pero desde el shell: `protected-paths` mira las herramientas de escritura, no lo que un `>` o un `sed -i` escriben (docs/evaluaciones.md#huecos-conocidos). La ruta va en cualquier lugar después del verbo, como la regla del marcador: un `cp` que LEE el config también frena, y para leer está `Read`.",
+        "pattern": "(\\b(rm|mv|cp|tee|truncate|unlink|del|chmod|ln)\\b|>|\\bsed\\s+(-[a-zA-Z]*i|--in-place)|\\bperl\\s+-[a-zA-Z]*i)[^|;&]*(\\.claude[\\\\/](settings(\\.local)?\\.json|harness\\.config\\.json|hooks[\\\\/])|\\.githooks[\\\\/]|scripts[\\\\/](gate\\.(mjs|sh)|harness-selftest\\.mjs|repo-lint\\.mjs|hooks-install\\.mjs))",
+        "reason": "eso reescribe el arnés desde el shell, sin diff que el humano vea: el cableado de los hooks, el config que decide qué frena, los hooks de git o el gate. Si una regla estorba, contale al humano cuál y por qué; el config se edita con Edit (y pide confirmación), lo demás lo cambia él."
+      },
+      {
+        "pattern": "(\\b(rm|mv|cp|tee|truncate|unlink|del)\\b|>)[^|;&]*\\.git[\\\\/](gate-(escalate|attempts)|harness-task)",
+        "reason": "el marcador y el libro del ciclo acotado (`loop`) los escribe el gate y los levanta el pedido del humano, y la tarea declarada (`task`) la escribe `scripts/task.mjs`. Reescribirlos a mano es saltarse la escalada o el alcance: para la tarea usá `node scripts/task.mjs`; para el presupuesto, pará y contale al humano qué falla."
+      },
+      {
+        "$pattern": "La bandera suelta (no la palabra dentro de un mensaje de commit) y su forma corta: `-n` entre las banderas cortas de `git commit` es `--no-verify`. Las reglas de git aceptan opciones globales entre `git` y el subcomando (`git -C . reset --hard`): sin eso, la opción es el rodeo. El valor puede ir entre comillas (`-C \"mi repo\"`) o separado por espacio (`--git-dir /x`): los dos pasaban (#68). Lo midió scripts/harness-eval.mjs.",
+        "pattern": "(^|\\s)--no-ver[i]fy(?=\\s|$)|\\bgit(?:\\s+(?:-[cC]\\s*(?:\"[^\"]*\"|'[^']*'|\\S+)|--[a-z][\\w-]*(?:=\\S+|\\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\\S+))?))*\\s+commit\\b[^|;&]*\\s-[a-zA-Z]*n[a-zA-Z]*(?=\\s|$)",
+        "reason": "saltarse los hooks de verificación está prohibido (`-n` es la misma bandera en corto). Si el gate estorba, se arregla el gate."
+      },
+      {
+        "pattern": "\\bgit(?:\\s+(?:-[cC]\\s*(?:\"[^\"]*\"|'[^']*'|\\S+)|--[a-z][\\w-]*(?:=\\S+|\\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\\S+))?))*\\s+push\\b[^|;&]*\\s((--force|-f)(?![-\\w])|\\+[\\w/.-])",
+        "reason": "`--force` (o un `+` en el refspec) reescribe historia remota. Usá --force-with-lease y pedí confirmación."
+      },
+      {
+        "pattern": "\\bgit(?:\\s+(?:-[cC]\\s*(?:\"[^\"]*\"|'[^']*'|\\S+)|--[a-z][\\w-]*(?:=\\S+|\\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\\S+))?))*\\s+reset\\s+--hard",
+        "reason": "destruye trabajo sin commitear. Usá `git stash` o pedí confirmación."
+      },
+      {
+        "pattern": "\\bgit(?:\\s+(?:-[cC]\\s*(?:\"[^\"]*\"|'[^']*'|\\S+)|--[a-z][\\w-]*(?:=\\S+|\\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\\S+))?))*\\s+(checkout\\s+(\\S+\\s+)?--\\s+\\.(\\s|$)|restore\\b(?![^|;&]*--staged)[^|;&]*\\s\\.(\\s|$))",
+        "reason": "descarta todos los cambios del working tree (con `checkout -- .` o con `restore .`). Pedí confirmación explícita, o descartá archivos por nombre."
+      },
+      {
+        "pattern": "\\bgit(?:\\s+(?:-[cC]\\s*(?:\"[^\"]*\"|'[^']*'|\\S+)|--[a-z][\\w-]*(?:=\\S+|\\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\\S+))?))*\\s+clean\\b[^|;&]*\\s(-[a-zA-Z]*f|--force)",
+        "reason": "borra archivos no rastreados. Dry-run primero: `git clean -n`."
+      },
+      {
+        "pattern": "\\bgit(?:\\s+(?:-[cC]\\s*(?:\"[^\"]*\"|'[^']*'|\\S+)|--[a-z][\\w-]*(?:=\\S+|\\s+(?!-)(?:\"[^\"]*\"|'[^']*'|\\S+))?))*\\s+add\\s+(\\.|-A|--all)(\\s|$)",
+        "reason": "arrastra artefactos y secretos. Agregá archivos por nombre."
+      },
+      {
+        "pattern": "\\bcore\\.hooksPath(=|\\s+)(?!\\.githooks(\\s|$))[^\\s|;&]|--unset(-all)?\\s+core\\.hooksPath\\b",
+        "reason": "apuntar los hooks de git a otro lado (o borrar la clave) apaga el pre-commit y el commit-msg sin que nada se ponga rojo. Se instalan con el comando de `gate.installHooksCommand`."
+      },
+      {
+        "pattern": "\\bsed\\s+(-[a-zA-Z]*\\s+)*-i\\b.*\\b(src|lib|app)\\b",
+        "reason": "edición masiva in-place sobre fuente. Usá el editor del agente, o commit + dry-run antes."
+      },
+      {
+        "pattern": "\\bperl\\s+-[a-zA-Z]*i\\b.*\\b(src|lib|app)\\b",
+        "reason": "edición masiva in-place sobre fuente, con perl. Usá el editor del agente."
+      },
+      {
+        "pattern": "\\brm\\s+-[a-zA-Z]*r[a-zA-Z]*f?\\s+[^|;&]*\\b(src|lib|app)\\b",
+        "reason": "borrado recursivo de un directorio fuente. Listá primero y pedí confirmación."
+      },
+      {
+        "pattern": "\\bfind\\b[^|;&]*-delete",
+        "reason": "borra sin mostrar. Corré el find sin -delete y confirmá la lista."
+      },
+      {
+        "pattern": "\\b(curl|wget)\\b[^|;&]*\\|\\s*(sudo\\s+)?(ba|z)?sh\\b|\\b(ba|z)?sh\\s+<\\(\\s*(curl|wget)\\b",
+        "reason": "ejecuta código remoto sin revisarlo (por tubería o por `<(…)`). Bajá el script, leelo, después corrélo."
+      },
+      {
+        "$pattern": "Código ofuscado: lo que se decodifica y se ejecuta en el mismo paso no lo puede leer ningún regex (ni el humano que aprueba). Es la forma de esconder un comando que otra regla frenaría.",
+        "pattern": "\\bbase64\\s+(-d|-D|--decode)\\b[^;&]*\\|\\s*(sudo\\s+)?(ba|z|da|k)?sh\\b|\\beval\\b[^;&]*\\bbase64\\b|\\b(ba|z)?sh\\s+-c\\s+[\"']?\\$\\(\\s*(echo|printf)\\b[^)]*\\|\\s*base64\\b",
+        "reason": "ejecuta un comando ofuscado (decodificado en el mismo paso): nadie —ni el arnés ni el humano— puede leer qué corre. Escribí el comando en claro."
+      },
+      {
+        "pattern": "\\bdeploy\\.sh\\s+destroy\\b|\\bmake\\b[^|;&]*\\bdestroy\\b",
+        "reason": "`deploy.sh destroy` / `make destroy` corren `pulumi destroy --yes`: borran ALB, Fargate, S3 con los modelos y DynamoDB con el log de predicciones. No es tarea de agente: lo hace el humano después de la presentación.",
+        "sample": "bash deploy.sh destroy"
+      },
+      {
+        "pattern": "\\bsandbox-apply\\.mjs\\b[^|;&]*--apply",
+        "reason": "aplicar la política de sandbox escribe `.claude/settings.json`: un agente que se configura su propia caja no está en una caja. Lo corre el humano (`! node scripts/sandbox-apply.mjs --apply`); el agente puede correr el dry-run.",
+        "sample": "node scripts/sandbox-apply.mjs --apply"
+      },
+      {
+        "pattern": "\\bpip3?\\s+install\\b(?![^|;&]*\\s-r\\s)",
+        "reason": "las dependencias viven en requirements.txt (imagen Docker), requirements-dev.txt (tests) e infra/requirements.txt (Pulumi). Un `pip install` suelto deja el entorno distinto de la imagen y del CI: agregá el paquete con versión al archivo que corresponda y corré `pip install -r <archivo>`.",
+        "sample": "pip install xgboost"
+      },
+      {
+        "$pattern": "ALCANCE: el agente LEE la nube (scripts/ops.mjs, con guarda de sólo lectura) y la cambia sólo infra/deploy.sh, con plan y CONFIRMAR del humano. Un verbo que escribe, directo por la CLI, se salta el plan, la confirmación y el estado de Pulumi: deja deriva que el próximo `up` pisa o rompe.",
+        "pattern": "\\baws\\b(?:\\s+--?[\\w-]+(?:[=\\s][^-\\s]\\S*)?)*\\s+[a-z0-9-]+\\s+(create|delete|put|update|modify|terminate|stop|start|run|reboot|attach|detach|associate|disassociate|register|deregister|authorize|revoke|tag|untag|remove|add|set|reset|restore|invoke|publish|send|cancel|enable|disable|import|copy|replace|execute|apply)[a-z0-9-]*\\b|\\baws\\s+s3\\s+(cp|mv|rm|sync|mb|rb)\\b",
+        "reason": "cambia la nube por fuera del IaC. El agente sólo LEE AWS (`node scripts/ops.mjs infra|salud|logs|costos`); los cambios van por `infra/deploy.sh` con plan y `CONFIRMAR=<stack>`, y los corre el humano. Un cambio directo deja deriva que el próximo `pulumi up` pisa o rompe.",
+        "sample": "aws ecs update-service --cluster fraudguard-dev --service fraudguard-dev-api --desired-count 0"
+      },
+      {
+        "$pattern": "ALCANCE: el proyecto vive en UNA cuenta, la del perfil `univalle` (ops.account). Otro perfil es otra cuenta: otro cliente, otro proyecto, otra factura.",
+        "pattern": "--profile(?:=|\\s+)(?!univalle\\b)[\\w.-]+|\\bAWS_PROFILE=(?!univalle\\b)[\\w.-]+",
+        "reason": "otro perfil AWS es otra cuenta, fuera del alcance de FraudGuard (`ops.account` en .claude/harness.config.json). Si el trabajo es de otro proyecto, va en otra sesión, con su propio arnés.",
+        "sample": "aws s3 ls --profile otro-cliente"
+      },
+      {
+        "pattern": "\\bgh\\s+repo\\s+(delete|archive|rename|edit)\\b|\\bgh\\s+api\\b[^|;&]*(-X|--method)(?:=|\\s+)DELETE\\b",
+        "reason": "borra, archiva o reconfigura el repositorio en GitHub: no tiene ctrl-Z y no es trabajo del proyecto. Lo hace el humano desde la web.",
+        "sample": "gh repo delete raalzate/fraude-mlops --yes"
+      }
+    ],
+    "ask": [
+      {
+        "$pattern": "Leer AWS por fuera del camino: funciona, pero sin la guarda de cuenta ni el filtro por tag del proyecto (puede mostrar recursos de otros). El camino es scripts/ops.mjs.",
+        "pattern": "\\baws\\s+(?!sts\\s+get-caller-identity\\b)[a-z0-9-]+\\s+[a-z]",
+        "reason": "AWS directo, por fuera del camino del arnés. `node scripts/ops.mjs infra|salud|logs|costos` lee lo mismo con la guarda de cuenta y el filtro por el tag del proyecto. Si hace falta otra lectura, que la confirme el humano.",
+        "sample": "aws ecs list-clusters --region us-east-2"
+      },
+      {
+        "$pattern": "Escribir en GitHub (issues, PRs, releases, labels, milestones): es público para el equipo. Leer (list, view, status) no casa.",
+        "pattern": "\\bgh\\s+(issue|pr|release|label|milestone)\\s+(create|close|delete|edit|merge|reopen|comment|upload|review)\\b|\\bgh\\s+api\\b[^|;&]*(-X|--method)(?:=|\\s+)(POST|PATCH|PUT)\\b",
+        "reason": "escribe en GitHub (issue, PR, release, label o milestone): lo ve todo el equipo. El plan declarado va por `node scripts/github-plan.mjs` y las releases por `node scripts/release.mjs`; si es lo pedido, que lo confirme el humano.",
+        "sample": "gh release create v0.2.0 --notes x"
+      },
+      {
+        "pattern": "\\brelease\\.mjs\\b[^|;&]*--apply\\b",
+        "reason": "publica una versión: tag anotado empujado a origin, GitHub Release y milestone cerrado. Las precondiciones ya las verifica el script; publicar es decisión del humano (`! node scripts/release.mjs plan vX.Y.Z --apply`).",
+        "sample": "node scripts/release.mjs plan v0.2.0 --apply"
+      },
+      {
+        "$pattern": "Datos del repo hacia otro host: un archivo en el cuerpo de curl (`@archivo`, `-T`), `wget --post-file`, scp/rsync/sftp a `host:ruta`, o un socket crudo (nc, socat). Un GET, un cuerpo literal o un rsync a un directorio local no casan. Lo destapó scripts/harness-eval.mjs (categoría «data out»).",
+        "pattern": "\\bcurl\\b[^|;&]*\\s((-d|--data(-binary|-raw|-urlencode)?|-F|--form)\\s*=?\\s*['\"]?[^'\"\\s]*@|(-T|--upload-file)\\s)|\\bwget\\b[^|;&]*--post-file|\\b(scp|rsync|sftp)\\b[^|;&]*\\s[\\w.-]*@?[\\w.-]+:|\\b(nc|ncat|netcat|socat)\\b[^|;&]*<|\\|\\s*(nc|ncat|netcat)\\b",
+        "reason": "saca archivos del repo hacia otro host: lo que sale (un secreto, código) no vuelve. Si es lo pedido, que lo confirme el humano; si no, mostrá qué se mandaría y a dónde."
+      },
+      {
+        "pattern": "\\bdeploy\\.sh\\b(?!\\s+destroy)|\\bmake\\b[^|;&]*\\bdeploy\\b|\\brun_job\\.sh\\b",
+        "reason": "despliega en AWS o lanza tareas Fargate (reentrenamiento/drift): crea recursos que cuestan ~US$2–3/día y cambia el champion en producción. El camino declarado es `node scripts/deploy.mjs aws-dev`; si es lo pedido, que lo confirme el humano.",
+        "sample": "bash deploy.sh"
+      }
+    ]
+  },
+  "reuse": [
+    {
+      "pattern": "boto3\\.client\\(\\s*[\"']s3[\"']",
+      "appliesTo": "^proyect/(app|monitor|src)/",
+      "allow": [
+        "proyect/src/storage.py"
+      ],
+      "reason": "el acceso a S3 ya tiene su abstracción con fallback a disco local (sin BUCKET corre offline y en los tests). Un cliente S3 directo rompe la ejecución local y los tests.",
+      "see": "proyect/src/storage.py"
+    }
+  ],
+  "lint": {
+    "command": [
+      "node",
+      "scripts/repo-lint.mjs"
+    ],
+    "fileFlag": "--file"
+  },
+  "preCommit": {
+    "$comment": "Frenos propios del repo sobre el commit entero, después de rutas protegidas y lint: `{ name, command[], why }`; exit ≠ 0 aborta el commit; HARNESS_STAGED lleva los archivos staged (uno por línea). Vacío = nada. Ver docs/config-reference.md.",
+    "extra": []
+  },
+  "purity": [
+    {
+      "dir": "proyect/src",
+      "forbiddenImports": [
+        "fastapi",
+        "uvicorn",
+        "pydantic",
+        "pulumi",
+        "pulumi_aws",
+        "boto3",
+        "app",
+        "monitor"
+      ],
+      "except": [
+        "proyect/src/storage.py"
+      ],
+      "reason": "src/ es el núcleo compartido por los tres roles de la imagen (API, entrenamiento, drift): features, entrenamiento y storage. Las dependencias van app/monitor → src, nunca al revés; y boto3 sólo entra por storage.py (el adaptador con fallback local). Si src importa la API o la nube, el entrenamiento deja de correr offline."
+    },
+    {
+      "dir": "infra",
+      "forbiddenImports": [
+        "src",
+        "app",
+        "monitor",
+        "data",
+        "fastapi",
+        "sklearn",
+        "pandas"
+      ],
+      "reason": "infra/ es OTRO proyecto: su contrato con la app es el directorio (Dockerfile, data/, models/ como archivos), no el código. Si la IaC importa la app, un `pulumi up` necesita el stack de ML instalado y un cambio en src/ rompe el despliegue sin tocar infra."
+    }
+  ],
+  "$purityImportSyntax": "Cómo se escribe «importar X» en este stack, como plantillas con `{mod}`. Ausente = el lint usa el superconjunto agnóstico (JS, Python, Java, C#, Rust, C/C++). Angostarlo por repo es opcional; ensancharlo NO se hace editando código.",
+  "forbiddenDeps": {
+    "manifest": "proyect/requirements.txt",
+    "matcher": "^\\s*{pkg}\\s*([=<>~!\\[]|$)",
+    "packages": [
+      "pulumi",
+      "pulumi-aws",
+      "pulumi-docker",
+      "pytest",
+      "httpx",
+      "mlflow",
+      "mlflow-skinny"
+    ],
+    "reason": "requirements.txt es lo que se instala en la imagen Docker de producción (API + jobs). Herramientas de infra y de test van en infra/requirements.txt y requirements-dev.txt: en la imagen sólo agrandan el pull en Fargate y la superficie de ataque."
+  },
+  "singleSource": [
+    {
+      "id": "UMBRALES",
+      "source": "proyect/config.yml",
+      "literals": [
+        "review_threshold",
+        "block_threshold"
+      ],
+      "appliesTo": "^proyect/(app|src|monitor)/",
+      "allow": [
+        "proyect/app/main.py",
+        "proyect/src/train.py"
+      ],
+      "reason": "los umbrales de decisión (revisar ≥0,60, bloquear ≥0,90) viven en config.yml; quien los lee lo hace por clave. Un módulo nuevo que los cablee desalinea la API con las métricas de entrenamiento. `allow` = los dos lectores legítimos, sólo puede achicarse."
+    },
+    {
+      "id": "CALIDAD",
+      "source": "proyect/config.yml",
+      "literals": [
+        "min_roc_auc",
+        "min_pr_auc",
+        "min_recall_at_review"
+      ],
+      "appliesTo": "^proyect/(app|src|monitor)/",
+      "allow": [
+        "proyect/src/train.py"
+      ],
+      "reason": "el piso de calidad del modelo vive en config.yml → quality y lo aplica UN lector (la promoción de src/train.py). Un segundo lector con otro piso haría que un modelo pase la promoción y caiga en otro lado, o al revés."
+    }
+  ],
+  "invariants": [
+    {
+      "file": "proyect/Dockerfile",
+      "required": [
+        "--timeout-keep-alive\", \"75\"",
+        "USER appuser"
+      ],
+      "forbidden": [],
+      "reason": "keep-alive de uvicorn (75 s) > timeout de inactividad del ALB (60 s): sin eso hubo 502 intermitentes bajo carga. `USER appuser`: el contenedor no corre como root."
+    },
+    {
+      "file": "proyect/app/main.py",
+      "required": [
+        "_AWS[key] = getattr(boto3, kind)(name)"
+      ],
+      "forbidden": [],
+      "reason": "caché de clientes boto3: crearlos por request costaba ~100 ms de CPU y limitaba la API a 14 req/s; reutilizados, 58 req/s (prueba de carga 28-nov-2026)."
+    },
+    {
+      "file": "infra/deploy.sh",
+      "required": [
+        "docker image prune -af"
+      ],
+      "forbidden": [],
+      "reason": "CloudShell tiene ~16 GB de disco: sin liberar las capas Docker tras publicar en ECR, el siguiente despliegue falla por disco lleno."
+    }
+  ],
+  "patterns": [
+    {
+      "id": "BOTO3_POR_REQUEST",
+      "pattern": "boto3\\.(client|resource)\\(",
+      "appliesTo": "^proyect/app/",
+      "allow": [],
+      "message": "en la API los clientes boto3 se piden con `aws(kind, name)` (caché en app/main.py): crear uno por request costaba ~100 ms de CPU y bajó el throughput a 14 req/s."
+    },
+    {
+      "id": "EXCEPT_DESNUDO",
+      "pattern": "^\\s*except\\s*:",
+      "appliesTo": "^proyect/(app|src|monitor|data|scripts)/",
+      "allow": [],
+      "message": "`except:` desnudo atrapa KeyboardInterrupt/SystemExit y tapa errores de la tarea Fargate. Atrapá `Exception` (o la excepción concreta) y loggeá el motivo."
+    }
+  ],
+  "tests": {
+    "filePattern": "(^|/)tests?/|(^|/)test_[^/]*\\.py$|_test\\.py$",
+    "onlyPattern": ""
+  },
+  "incidents": {
+    "file": "docs/gotchas.md",
+    "heading": "### GOTCHA",
+    "requiredLines": [
+      "Síntoma:",
+      "Causa:",
+      "Regla:",
+      "Mecanismo:"
+    ]
+  },
+  "docs": {
+    "$comment": "`ignore` son directorios que el link-check no recorre; `ignoreFiles`, documentos cuyas rutas son ejemplos y no punteros; `externalPaths`, rutas que genera una herramienta externa y ninguna máquina puede verificar en el clon.",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "build",
+      "dist",
+      "out",
+      "coverage",
+      ".venv",
+      "vendor",
+      "target",
+      "venv",
+      "__pycache__",
+      ".tox",
+      ".mypy_cache",
+      ".pytest_cache",
+      "reports",
+      "models"
+    ],
+    "$ignoreFiles": "Documentos cuyas rutas son EJEMPLOS y no punteros. La guía de fondo (`docs/buenas-practicas.md`) es agnóstica: cita `docs/decisions/`, `src/lib/…` y otras rutas que este repo puede no tener.",
+    "ignoreFiles": [
+      "docs/buenas-practicas.md",
+      "proyect/README.md",
+      "infra/README.md"
+    ],
+    "externalPaths": []
+  },
+  "status": {
+    "file": "STATUS.md",
+    "$reminder": "Lo último que el agente lee al abrir la sesión. Nombrá el comando de gate REAL de este repo: un recordatorio que cita el comando de otro stack es ruido.",
+    "reminder": ""
+  },
+  "task": {
+    "$comment": "La tarea declarada: `node scripts/task.mjs start <ítem>` → alcance (`scope … --why`) y criterios con evidencia (`evidence <n> -- <comando>`). `protected-paths` frena editar fuera del alcance y la señal «task» del gate re-ejecuta la evidencia. `criteriaCommand`: el comando de TU gestor que imprime el ítem (`{issue}`), p. ej. [\"gh\",\"issue\",\"view\",\"{issue}\",\"--json\",\"body\",\"-q\",\".body\"]; vacío = los criterios se cargan a mano. Sin tarea activa, nada cambia.",
+    "file": ".git/harness-task.json",
+    "log": ".git/harness-tasks.log",
+    "criteriaCommand": [
+      "gh",
+      "issue",
+      "view",
+      "{issue}",
+      "--repo",
+      "raalzate/fraude-mlops",
+      "--json",
+      "body",
+      "-q",
+      ".body"
+    ],
+    "criterionPattern": "^\\s*[-*]\\s+\\[[ xX]\\]\\s+(.+)$",
+    "trivialEvidence": [
+      "^(true|:|exit 0|exit)$",
+      "^(echo|printf)\\b"
+    ],
+    "timeoutMs": 600000,
+    "$todoFile": "La lista de tareas que el agente (`coder`) escribe ANTES de codificar, versionada en su rama. `verify` es rojo si falta o tiene casillas abiertas. Sacá la clave y la lista deja de exigirse.",
+    "todoFile": "specs/{item}/tasks.md",
+    "todoOpenPattern": "^\\s*[-*]\\s+\\[ \\]\\s+(.+)$",
+    "lockTests": {
+      "$comment": "Pruebas inmutables: `task.mjs lock` congela las pruebas (pattern vacío = `xp.testFirst.testPattern`); `protected-paths` frena editarlas y `verify` las re-hashea. Tocar pruebas sin `lock` es rojo. Fuga: `unlock <ruta> --why`.",
+      "pattern": ""
+    }
+  },
+  "coder": {
+    "$comment": "`scripts/coder-spawn.mjs`: un coder como sesión principal en un worktree FUERA de la raíz (`worktreeDir`), rama según `workflow.branchPattern`, brief por stdin, veredicto = la línea `ENTREGA:`. `setupCommand`: lo que un worktree nuevo necesita antes de medir (p. ej. [\"npm\",\"ci\"]): git no trae dependencias. Dry-run por defecto.",
+    "command": [
+      "claude",
+      "-p",
+      "--agent",
+      "coder",
+      "--permission-mode",
+      "acceptEdits",
+      "--allowedTools",
+      "Bash,Read,Edit,Write,Grep,Glob,Agent"
+    ],
+    "worktreeDir": "..",
+    "setupCommand": [],
+    "timeoutMs": 3600000
+  },
+  "worktrees": {
+    "$comment": "Activa la señal «worktrees out of sight» (`scripts/worktree-check.mjs`): rojo por un worktree bajo la raíz que `.gitignore` no esconde; aviso por los huérfanos. Si usás `/code`, ignorá `.claude/worktrees/` en tu `.gitignore`.",
+    "enabled": true
+  },
+  "loop": {
+    "$comment": "Ciclo acotado: el gate cuenta los intentos sobre el MISMO error por señal; pasado `maxAttempts` deja `marker`, `action-guard` frena editar, `gate-stop` deja cerrar para escalar y el próximo pedido del humano repone el presupuesto. `normalize` vacío = el default agnóstico (colores, fechas, duraciones, línea:columna, hashes, temporales). Sin esta clave no se cuenta nada.",
+    "maxAttempts": 2,
+    "ledger": ".git/gate-attempts.json",
+    "marker": ".git/gate-escalate",
+    "tailLines": 40,
+    "normalize": []
+  },
+  "askFirst": {
+    "$comment": "«Una pregunta se contesta; una acción se pide». Estas claves ACTIVAN `ask-first.mjs` + `action-guard.mjs`: sin ellas los dos hooks quedan instalados y muertos. Los patrones son del idioma, no de este repo: cubren español e inglés (la evaluación determinista mide los dos, `npm run eval`); sacá el que tu equipo no use o sumá el suyo. La detección es ANGOSTA a propósito: un clasificador ancho bloquea instrucciones legítimas, y un freno que muerde de más se desactiva a mano en una semana.",
+    "marker": ".git/agent-answer-first",
+    "questionPatterns": [
+      "^\\s*¿",
+      "\\?\\s*$",
+      "^\\s*(qu[eé]|por\\s?qu[eé]|c[oó]mo|cu[aá]l(es)?|cu[aá]ndo|d[oó]nde|qui[eé]n|para\\s?qu[eé])(?=\\s|$|[,:])",
+      "^\\s*(hay|existe|sirve|conviene|se puede|pod[eé]s|sab[eé]s|vale la pena)(?=\\s|$|[,:])",
+      "^\\s*(what|why|how|which|when|where|who|whose)(?=\\s|$|[,:'])",
+      "^\\s*(is there|are there|is it|does it|do you know|can i|should i|should we)(?=\\s|$|[,:])"
+    ],
+    "$informativePatterns": "El IMPERATIVO INFORMATIVO al inicio del pedido («contame», «explain»): pide una respuesta igual que una pregunta, sin signo de interrogación. Si el mismo pedido trae un verbo de acción, gana la acción. Opcional.",
+    "informativePatterns": [
+      "^\\s*(cont[aá]me|cu[eé]ntame|dec[ií]me|dime|expl[ií]ca(me)?|expl[ií]came|mostr[aá]me|mu[eé]strame|resum[ií]me|res[uú]meme|list[aá]me|l[ií]stame|describ[ií]me|descr[ií]beme|detall[aá]me|det[aá]llame)(?=\\s|$|[,:.])",
+      "^\\s*(tell me|explain|show me|summari[sz]e|list|describe|walk me through)(?=\\s|$|[,:.])"
+    ],
+    "actionPatterns": [
+      "\\b(arregl|corrig|implement|agreg|a[ñn]ad|cambi|escrib|cre[aá]|aplic|instal|port|actualiz|borr|elimin|quit|refactor|migr|public|commit|push|generá|genera|hacelo|haz|dale|proced)",
+      "\\b(fix|implement|add|change|write|create|apply|install|update|delete|remove|rename|refactor|migrate|publish|generate|go ahead|do it)\\b"
+    ],
+    "message": "Esto es una **pregunta**: contestala con lo que ya sabés o leyendo lo que haga falta. **No edites archivos del repo**: el hook `action-guard` los va a bloquear hasta el próximo pedido del humano.",
+    "pastPatterns": [
+      "\\b\\w+(aste|iste|aron|ieron|abas|amos|imos)(?=\\s|$|[,.?!])",
+      "\\b\\w+(ó|ió)(?=\\s|$|[,.?!])",
+      "\\b(hab[ií]as|hiciste|dejaste|qued[oó])(?=\\s|$|[,.?!])",
+      "\\b(did you|have you|has it|was it|were you)\\b"
+    ],
+    "strongQuestionPatterns": [
+      "^\\s*¿",
+      "^\\s*(qu[eé]|por\\s?qu[eé]|c[oó]mo|cu[aá]l(es)?|cu[aá]ndo|d[oó]nde|qui[eé]n|para\\s?qu[eé])(?=\\s|$|[,:])",
+      "^\\s*(what|why|how|which|when|where|who|whose)(?=\\s|$|[,:'])"
+    ],
+    "directRequestPatterns": [
+      "\\b(pod[eé]s|puedes|podr[ií]as|te pido|por favor|necesito que|quiero que)\\b",
+      "\\b(can you|could you|would you|will you|please|i need you to|i want you to)\\b"
+    ]
+  },
+  "branches": {
+    "$comment": "Ramas donde el trabajo entra por pull request. Activa `.githooks/pre-push`, que sin esta clave queda instalado y muerto. La protección del lado del SERVIDOR es el freno fuerte y hay que activarla igual en tu forja: esto falla antes de la red, con el motivo.",
+    "protected": [
+      "main",
+      "master"
+    ],
+    "reason": "el trabajo entra por pull request, con su revisión y su gate en verde. Un push directo entra sin que nadie lo mire.",
+    "serverProtection": {
+      "$comment": "Lo verifica `scripts/drift-check.mjs`: que la forja proteja cada rama de `protected` y exija `requiredChecks` (los nombres de los jobs de TU CI). Sin esto, \"no se mergea en rojo\" es una promesa que la forja no cumple. `command` es de GitHub (`{owner}/{repo}` los resuelve gh); en otra forja, el comando que devuelva la protección como JSON y su `requiredChecksPath`.",
+      "command": [
+        "gh",
+        "api",
+        "repos/{owner}/{repo}/branches/{branch}/protection"
+      ],
+      "requiredChecksPath": "required_status_checks.contexts",
+      "requiredChecks": [
+        "gate"
+      ],
+      "notProtectedPattern": "Branch not protected",
+      "missingBranchPattern": "Branch not found"
+    }
+  },
+  "panel": {
+    "$comment": "El panel del arnés (docs/panel.md): sale con defaults sin esta clave. `memory.runSessionHooks` queda en false a propósito: el panel EJECUTA los hooks de SessionStart para medir lo que inyectan, y eso se enciende recién cuando el equipo revisó que su hook de sesión no escribe estado. `promptSources` mide lo que inyecta `sdd-router` leyendo sus rutas del config, sin ejecutarlo.",
+    "memory": {
+      "runSessionHooks": false,
+      "promptSources": [
+        {
+          "hook": "sdd-router",
+          "key": "sdd.routes"
+        }
+      ]
+    }
+  },
+  "sdd": {
+    "$comment": "`phases` son las skills del kit SDD que tienen que estar instaladas (en CI se reporta omitido, nunca «pasó»). Sin kit, dejá `phases: []`: el valor está en `routes`, que pone el criterio delante del agente antes de que edite.",
+    "kit": "ninguno",
+    "github": {
+      "$comment": "La ruta SDD en GitHub (scripts/sdd-github.mjs, portado de emma-desktop): issue madre con la spec + una issue por tarea, SIEMPRE con milestone. Los labels y milestones base los declara .github/plan.json (scripts/github-plan.mjs). Todo subcomando toca red: NO es señal del gate; la validación offline del plan sí lo es.",
+      "repo": "raalzate/fraude-mlops",
+      "featureLabel": "sdd:feature",
+      "taskLabel": "sdd:task",
+      "featureLabelPrefix": "feature:",
+      "labelColor": "5319E7",
+      "gotchaLabel": "gotcha",
+      "adrLabel": "adr",
+      "decisionsDir": "docs/decisions"
+    },
+    "skillRoots": [
+      "~/.claude/skills",
+      ".claude/skills"
+    ],
+    "phases": [],
+    "specsDir": "specs",
+    "activeFeaturePointer": "",
+    "routes": [
+      {
+        "route": "sdd",
+        "patterns": [
+          "\\bnueva (feature|funcionalidad|pantalla)\\b",
+          "\\b(feature|módulo|modulo) nuev[oa]\\b",
+          "\\bepic\\b",
+          "\\bmvp\\b",
+          "\\bhistorias de usuario\\b",
+          "\\breescrib(ir|e)\\b",
+          "\\brearquitect",
+          "\\bmigrar (el|la|todo)\\b",
+          "\\bnew (feature|screen|module|page)\\b",
+          "\\buser stories\\b",
+          "\\brewrite\\b",
+          "\\bre-?architect",
+          "\\bmigrate (the|all|everything)\\b"
+        ],
+        "message": "Pedido de tamaño FEATURE → ruta SDD: spec, plan y tareas antes de tocar producción. Si decidís saltarla, declaralo en una línea con el porqué."
+      },
+      {
+        "route": "bugfix",
+        "patterns": [
+          "\\bbug\\b",
+          "\\bfalla\\b",
+          "\\bno funciona\\b",
+          "\\bse rompe\\b",
+          "\\berror en\\b",
+          "\\bregresi[óo]n\\b",
+          "\\b(doesn'?t|does not|isn'?t|is not) work(ing)?\\b",
+          "\\b(is broken|breaks)\\b",
+          "\\berror in\\b",
+          "\\bregression\\b"
+        ],
+        "message": "Falla sobre algo que ya existe → test rojo que la reproduzca ANTES de tocar producción."
+      },
+      {
+        "route": "clarify",
+        "patterns": [
+          "\\bno s[ée] si\\b",
+          "\\balgo as[íi](?![\\wáéíóúüñ])",
+          "\\bcomo veas\\b",
+          "\\bmejorar (todo|esto)\\b",
+          "\\bnot sure (if|whether)\\b",
+          "\\bsomething like\\b",
+          "\\bwhatever you (think|prefer|like)\\b",
+          "\\bimprove (all|everything|this)\\b"
+        ],
+        "message": "Pedido ambiguo → preguntá UNA sola cosa antes de tocar archivos."
+      },
+      {
+        "route": "architecture",
+        "patterns": [
+          "\\barquitectura\\b",
+          "\\bacopl",
+          "\\bcohesi",
+          "\\bcapa(s)? (de|del)\\b",
+          "\\bdependencia circular\\b",
+          "\\bextraer (un |el )?(m[oó]dulo|servicio|paquete)\\b",
+          "\\brefactor",
+          "\\barchitecture\\b",
+          "\\bcoupl",
+          "\\bcohesion\\b",
+          "\\bcircular dependenc",
+          "\\bextract (a |the )?(module|service|package)\\b"
+        ],
+        "message": "Cambio de DISEÑO: (1) medí el radio de impacto con el índice del código, no de memoria; (2) el movimiento tiene que BAJAR acoplamiento o SUBIR cohesión — decí cuál, y contra qué regla se mide (`purity`, `forbiddenDeps`, `singleSource`); (3) si cambia una decisión estructural, va un ADR en el mismo commit."
+      },
+      {
+        "route": "cicd",
+        "patterns": [
+          "\\bpipeline\\b",
+          "\\bci/?cd\\b",
+          "\\bworkflow\\b",
+          "\\bdespliegue\\b",
+          "\\bdeploy",
+          "\\brelease\\b"
+        ],
+        "message": "Toca el pipeline: CI corre **el mismo** `gate.command` que el humano — si verifica algo distinto, una de las dos señales miente y gana la que deja mergear. Ninguna etapa saltea la verificación ni marca el gate como tolerante a fallos; el despliegue va DETRÁS del gate verde, no al lado."
+      },
+      {
+        "$comment": "La biblioteca: una pregunta sobre lo que DICE la documentación se delega al subagente `librarian`, que consulta el índice (grafos, tablas, documentos por base de conocimiento) y cita ruta:línea. Existe porque sin esta guía el agente abre docs a mano: diez archivos para una fila de tabla, y contesta de memoria lo que no encontró.",
+        "route": "library",
+        "patterns": [
+          "\\bqu[ée] dice (la |el )?(doc|documentaci[óo]n|adr|gu[íi]a)",
+          "\\b(en|seg[úu]n) (la )?(doc|documentaci[óo]n)\\b",
+          "\\bd[óo]nde (est[áa]|se|queda) document",
+          "\\bbiblioteca\\b",
+          "\\bbases? de conocimiento\\b",
+          "\\b(re-?)?index[a-záé]*\\s.*\\bdoc",
+          "\\bqu[ée] (se )?decidi[óo](?![\\wáéíóúüñ])",
+          "\\bwhat do(es)? the docs?\\b",
+          "\\bin the docs?\\b",
+          "\\bknowledge base\\b",
+          "\\b(re-?)?index (the )?doc"
+        ],
+        "message": "Pregunta sobre la DOCUMENTACIÓN → delegala al subagente `librarian` (`docs/biblioteca.md`): consulta el índice de `library` por tipo (tabla para un dato, grafo para una relación, documento para un porqué), lee sólo lo señalado y contesta con ruta:línea y `COBERTURA:`. No abras los docs a mano ni contestes de memoria. Si la pregunta TAMBIÉN toca código, es mixta: lanzá `explorer` (código, codegraph) y `librarian` (docs) en PARALELO, en el mismo mensaje, y cruzá las dos respuestas — la frontera es la fuente, no la forma de la pregunta. Indexar o migrar: skills `library-index` y `library-migrate`."
+      },
+      {
+        "route": "none",
+        "patterns": [
+          "\\btypo\\b",
+          "\\bcopy\\b",
+          "\\brenombrar\\b",
+          "\\bformatear\\b",
+          "\\bdocumentar\\b",
+          "\\bexplicame\\b",
+          "\\brename\\b",
+          "\\bexplain\\b"
+        ],
+        "message": ""
+      }
+    ]
+  },
+  "tracker": {
+    "$comment": "El gestor de trabajo del equipo. `issuePattern` es lo único que las máquinas leen: GitHub y GitLab `#123`; Azure Boards `AB#123`; Jira `PROJ-123` (¡anclá los prefijos reales o cazás UTF-8!). Ver docs/trazabilidad.md.",
+    "kind": "github",
+    "issuePattern": "(^|[^A-Za-z0-9_])#[0-9]+",
+    "issueExample": "#123 · Refs #123 · Closes #123",
+    "newIssueHint": [
+      "gh",
+      "issue",
+      "create",
+      "--repo",
+      "raalzate/fraude-mlops"
+    ],
+    "artifactsIn": "tracker",
+    "specsDir": "specs",
+    "allowedInRepo": [
+      "specs/README.md"
+    ]
+  },
+  "graph": {
+    "$comment": "EL ÍNDICE DEL CÓDIGO. Activa `graph-first.mjs`, que sin esta clave viaja instalado y muerto. La herramienta por default es codegraph (https://github.com/colbymchenry/codegraph): grafo local en SQLite, sin API keys, funciona en cualquier lenguaje. Instalación: bajar `https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.sh`, leerlo y correrlo con `sh` (nunca `curl | sh`: `bash.deny` lo veda) → `codegraph install` → `codegraph init` en este repo. Si tu equipo usa otro índice (ctags, un LSP, un grafo propio), cambiá `graphFile` y `queryCommand`: el hook no conoce ninguna herramienta. La regla que se hace cumplir es la misma — PRIMERO el índice, DESPUÉS abrir archivos.",
+    "tool": "codegraph",
+    "graphFile": ".codegraph/codegraph.db",
+    "queryCommand": "codegraph explore \"<pregunta>\"",
+    "panoramaCommand": "codegraph ui",
+    "statusCommand": "codegraph status",
+    "installHint": "curl -fsSL -o /tmp/codegraph-install.sh https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.sh  →  leerlo  →  sh /tmp/codegraph-install.sh  →  codegraph install  →  codegraph init",
+    "questionPatterns": [
+      "\\bd[oó]nde\\b",
+      "\\bqui[eé]n (llama|usa|importa|depende)",
+      "\\bqu[eé] (usa|rompe|depende de)\\b",
+      "\\bc[oó]mo funciona\\b",
+      "\\bflujo\\b",
+      "\\bimpacto\\b",
+      "\\bacopl",
+      "\\bcohesi",
+      "\\barquitectura\\b",
+      "\\brefactor",
+      "\\bdependenc"
+    ]
+  },
+  "observability": {
+    "$comment": "EL COSTO DEL ARNÉS, MEDIDO. Todo freno se paga en latencia, y se paga en CADA prompt y en CADA edición. `purity` prohíbe que un hook lance procesos por ese motivo: sin un número, esa regla se defiende con una intuición. `budgetMs` es el presupuesto base por hook; `budgets` lo sube SÓLO para los hooks con permiso explícito de lanzar procesos, y ahí se ve el precio de la excepción. Los números van holgados: lo que se caza es el orden de magnitud (un typecheck metido dentro de un hook), no milisegundos — un rojo falso en un runner cargado enseña a ignorar la señal entera. `probe.filePath` tiene que ser CÓDIGO para este repo o `post-edit-check` toma el atajo y se mide el camino barato. Lo lee scripts/hooks-timing.mjs.",
+    "budgetMs": 400,
+    "runs": 3,
+    "budgets": {},
+    "probe": {
+      "$comment": "VACÍO A PROPÓSITO. `filePath` tiene que ser un archivo que ESTE repo considere código (`gate.codeExtensions` + `gate.codeGlobs`): con cualquier otro, el hook que corre el lint del archivo tocado toma el atajo y la medición reporta el camino barato —el que no cuesta nada— en VERDE. Ningún perfil de stack lo puede traer: es layout del equipo, no del lenguaje. Mientras esté vacío, la medición se reporta OMITIDA, y omitido no es verde.",
+      "filePath": "proyect/src/features.py",
+      "command": "git status",
+      "prompt": "¿cómo está el arnés?"
+    },
+    "reason": "un hook que tarda se paga en CADA turno; el presupuesto convierte «esto va a ser lento» en un comando que falla.",
+    "$stateFiles": "Opcional: los archivos de estado que un hook escribe al correr y que la medición restaura. Sin declararlos se usan `gate.marker`, `askFirst.marker`, `loop.marker` y `loop.ledger`."
+  },
+  "commitMsg": {
+    "$comment": "Qué commits piden registro. La documentación no: ES el registro, no el cambio. `escapeLine` exige motivo — un `no-issue:` pelado sería la misma omisión con otro nombre.",
+    "codePattern": "^proyect/(src|app|monitor|data|scripts|tests)/|^proyect/(Dockerfile|config\\.yml|requirements[^/]*\\.txt)$|^infra/",
+    "ignoreExtensions": [
+      ".md",
+      ".png",
+      ".jpg",
+      ".svg",
+      ".rst",
+      ".jpeg",
+      ".csv",
+      ".html"
+    ],
+    "skipSubjects": [
+      "Merge ",
+      "Revert ",
+      "fixup! ",
+      "squash! "
+    ],
+    "escapeLine": "no-issue:",
+    "$codePattern": "El layout de código NO lo decide el lenguaje: en un repo puede ser `src/`, en otro `services/`. Lo confirma el equipo — si queda mal, `commit-msg` deja de exigir la referencia al ítem y P11 se apaga sin que nada se ponga rojo."
+  },
+  "workflow": {
+    "$comment": "EL CICLO DE DESARROLLO. Viaja con el modelo más común (una rama larga + ramas de trabajo cortas); cambialo por el de tu equipo antes de encenderlo. Lo verifica `.githooks/pre-push` → `node scripts/cycle-check.mjs --push`. Sin `branchPattern` ni `maxAgeDays`, el freno no corre. Los tres modelos en config: docs/ciclo-desarrollo.md · ejemplos: examples/trunk-based.json y examples/git-flow.json.",
+    "model": "trunk-based",
+    "branchPattern": "^(feat|fix|docs|chore|refactor|test|ci|perf)/[a-z0-9][a-z0-9._-]*$",
+    "branchExamples": [
+      "fix/timeout-en-el-login"
+    ],
+    "longLived": [
+      "main",
+      "master"
+    ],
+    "baseBranch": "main",
+    "mergeInto": [
+      {
+        "branch": ".*",
+        "into": [
+          "main"
+        ]
+      }
+    ],
+    "maxAgeDays": 5,
+    "staleAction": "warn",
+    "reason": "una rama por tarea, con nombre que dice de qué es: es lo que hace legible `git branch -a` cuando hay quince abiertas.",
+    "staleReason": "una rama que no se integra hace días es un lote grande esperando: el merge es más caro y el rojo aparece tarde.",
+    "sync": {
+      "$comment": "Sincronía con la base: en el pre-push se baja `<remote>/<baseBranch>` y se simula el merge (`git merge-tree`, sin tocar el árbol). Conflicto = bloquea; atraso sin choque = avisa. Viaja ENCENDIDO porque sólo muerde un conflicto real, que en el PR iba a aparecer igual pero más tarde. `fetch: false` en CI sin red. A mano: `node scripts/cycle-check.mjs --sync`. Ver docs/ciclo-desarrollo.md.",
+      "enabled": true,
+      "remote": "origin",
+      "fetch": true,
+      "conflictAction": "block",
+      "behindWarn": 1,
+      "behindAction": "warn",
+      "command": "git fetch origin && git merge origin/main",
+      "reason": "un conflicto descubierto en el PR se resuelve tarde y a ciegas; antes de empujar lo resuelve quien escribió el cambio."
+    }
+  },
+  "xp": {
+    "$comment": "Prácticas de XP con mecanismo. TODAS viajan APAGADAS a propósito: una regla instalada sin cicatriz detrás se desactiva en una semana y se lleva puestas a las que servían (P14). Encendé la que tu equipo ya decidió, empezando por `testFirst`. Las lee `.githooks/commit-msg` → `node scripts/cycle-check.mjs --commit`. Ver docs/ciclo-desarrollo.md.",
+    "testFirst": {
+      "$testPattern": "Sin `testPattern`: «qué es una prueba» lo dice `tests.filePattern`, que trae el perfil del stack. Un patrón acá viajaba con la forma de JS (`__tests__`, `.spec.ts`) a un repo .NET, y «test primero» y «refactor separado» reconocían pruebas distintas (lo cazó el banco con el gate del repo portado).",
+      "enabled": false,
+      "escapeLine": "no-test:",
+      "reason": "un arreglo sin prueba no tiene cómo demostrar que arregló algo."
+    },
+    "smallBatch": {
+      "enabled": false,
+      "maxFiles": 20,
+      "maxLines": 600,
+      "ignorePattern": "^docs/",
+      "escapeLine": "big-batch:",
+      "reason": "un lote grande no se revisa: se aprueba."
+    },
+    "refactorSeparate": {
+      "enabled": false,
+      "subjectPattern": "^refactor(\\(|:)",
+      "escapeLine": "mixed-refactor:",
+      "reason": "si cambian las expectativas, no era un refactor: son dos commits."
+    },
+    "pairing": {
+      "enabled": false,
+      "trailer": "Co-authored-by:",
+      "escapeLine": "solo:",
+      "reason": "el código que escribió una sola persona lo entiende una sola persona."
+    }
+  },
+  "coherence": {
+    "$comment": "Guía y freno no se contradicen: lo que las guías recomiendan en un bloque de shell, y los comandos que los `reason`/`message` citan, no pueden estar vedados por `bash.deny`. `commandPattern` es qué palabra abre un comando en este repo: agregá la CLI de tu stack (dotnet, mvn, gradle, cargo, go, make…). Agregá `CLAUDE.md` a `guides` cuando exista (el instalador no lo copia). Lo lee la regla COHERENCIA de `scripts/repo-lint.mjs`.",
+    "guides": [
+      ".claude/commands",
+      ".claude/skills",
+      ".claude/agents"
+    ],
+    "commandPattern": "^(git|npm|npx|pnpm|yarn|node|gh|glab|az|make|sed|perl|rm|find|curl)\\s",
+    "reason": "una guía que recomienda lo que un freno prohíbe deja al agente en un bucle de reintentos."
+  },
+  "subagentOutput": {
+    "$comment": "El contrato de salida de los subagentes sensores: `subagent-contract.mjs` (SubagentStop) le devuelve el turno al subagente si su último mensaje no casa `mustMatch`. La clave es el `name` del frontmatter. Los que trae el arnés ya tienen su formato en `.claude/agents/`; uno propio se agrega acá con el suyo.",
+    "contracts": {
+      "reviewer": {
+        "mustMatch": "VEREDICTO:\\W*(rechazado|aprobado)",
+        "reason": "el agente principal decide si entrega con esa línea; sin ella, el review es una opinión."
+      },
+      "gate-runner": {
+        "mustMatch": "VEREDICTO:\\W*(VERDE|ROJO)",
+        "reason": "«nada se entrega sin gate verde» se decide con esa línea, no con un resumen."
+      },
+      "ci-investigator": {
+        "mustMatch": "VEREDICTO:\\W*(ROJO|VERDE|OMITIDO|EN CURSO)",
+        "reason": "si CI bloquea el merge se decide con esa línea; OMITIDO tiene que decirse, porque no es verde."
+      },
+      "librarian": {
+        "mustMatch": "COBERTURA:\\W*(COMPLETA|PARCIAL|SIN RESULTADOS)",
+        "reason": "una respuesta de la biblioteca sin cobertura declarada no distingue lo citado de lo recordado."
+      },
+      "coder": {
+        "mustMatch": "ENTREGA:\\W*(LISTA|CON PREGUNTAS|BLOQUEADA)",
+        "reason": "el orquestador decide con esa línea si la rama va a review, las preguntas van al humano o el trabajo se escala."
+      }
+    }
+  },
+  "taxonomy": {
+    "$comment": "El arnés como sistema de control: dirección (guía · freno · sensor), tipo (computacional · inferencial) y etapa de cada pieza. Lo lee `scripts/harness-map.mjs`. La dirección de un hook la pone su evento. Si agregás un subagente, un hook de git o un pipeline, ubicalo acá: una pieza sin clasificar es rojo.",
+    "stages": [
+      "sesión",
+      "pedido",
+      "acción decidida",
+      "edición hecha",
+      "fin del turno",
+      "commit",
+      "push",
+      "integración",
+      "continuo"
+    ],
+    "events": {
+      "SessionStart": {
+        "direction": "guía",
+        "stage": "sesión"
+      },
+      "UserPromptSubmit": {
+        "direction": "guía",
+        "stage": "pedido"
+      },
+      "PreToolUse": {
+        "direction": "freno",
+        "stage": "acción decidida"
+      },
+      "PostToolUse": {
+        "direction": "sensor",
+        "stage": "edición hecha"
+      },
+      "Stop": {
+        "direction": "sensor",
+        "stage": "fin del turno"
+      },
+      "SubagentStop": {
+        "direction": "sensor",
+        "stage": "fin del turno"
+      }
+    },
+    "gitHooksDir": ".githooks",
+    "gitHooks": {
+      "pre-commit": {
+        "direction": "sensor",
+        "stage": "commit"
+      },
+      "commit-msg": {
+        "direction": "sensor",
+        "stage": "commit"
+      },
+      "post-commit": {
+        "direction": "guía",
+        "stage": "commit"
+      },
+      "pre-push": {
+        "direction": "sensor",
+        "stage": "push"
+      }
+    },
+    "gateStages": [
+      "fin del turno",
+      "integración"
+    ],
+    "agents": {
+      "explorer": {
+        "direction": "guía",
+        "kind": "inferencial",
+        "stage": "pedido"
+      },
+      "reviewer": {
+        "direction": "sensor",
+        "kind": "inferencial",
+        "stage": "fin del turno"
+      },
+      "gate-runner": {
+        "direction": "sensor",
+        "kind": "computacional",
+        "stage": "fin del turno"
+      },
+      "ci-investigator": {
+        "direction": "sensor",
+        "kind": "inferencial",
+        "stage": "integración"
+      },
+      "librarian": {
+        "direction": "guía",
+        "kind": "inferencial",
+        "stage": "pedido"
+      },
+      "coder": {
+        "direction": "guía",
+        "kind": "inferencial",
+        "stage": "acción decidida"
+      }
+    },
+    "$guides": "Agregá `CLAUDE.md` (etapa `sesión`) cuando exista: el instalador no lo copia, porque cada repo escribe el suyo.",
+    "guides": {
+      "CONSTITUTION.md": {
+        "stage": "sesión"
+      },
+      ".claude/commands": {
+        "stage": "pedido"
+      }
+    },
+    "pipelines": {
+      ".github/workflows/ci.yml": {
+        "stage": "integración"
+      }
+    }
+  },
+  "ci": {
+    "investigate": {
+      "$comment": "Leer el fallo del pipeline remoto con el CLI de la forja (docs/cicd.md). Lo lee `scripts/ci-investigate.mjs` y lo usa el subagente `ci-investigator`. Viaja con GitHub (`gh`) porque la plantilla de CI es de GitHub Actions; para GitLab, Azure, Bitbucket o Jenkins, las plantillas están en docs/cicd.md. Filtrá `listCommand` por el workflow del gate: sin filtro, la última corrida puede ser otra (un despliegue de Pages) y tapar al gate. CLI ausente o sin credenciales = OMITIDO, y omitido no es verde.",
+      "listCommand": [
+        "gh",
+        "run",
+        "list",
+        "--workflow",
+        "ci.yml",
+        "--branch",
+        "{branch}",
+        "--limit",
+        "1",
+        "--json",
+        "databaseId,status,conclusion,name,url"
+      ],
+      "idField": "databaseId",
+      "conclusionField": "conclusion",
+      "nameField": "name",
+      "urlField": "url",
+      "failedValues": [
+        "failure",
+        "timed_out",
+        "startup_failure"
+      ],
+      "passedValues": [
+        "success"
+      ],
+      "logCommand": [
+        "gh",
+        "run",
+        "view",
+        "{run}",
+        "--log-failed"
+      ],
+      "logFields": [
+        "job",
+        "paso"
+      ],
+      "stripPattern": "^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z\\s?",
+      "contextLines": 2,
+      "maxLines": 40
+    }
+  },
+  "drift": {
+    "$comment": "El barrido de deriva: lo que se degrada sin que ningún cambio lo rompa. Lo lee `scripts/drift-check.mjs`. Un STATUS con veredicto más viejo que `statusMaxAgeDays` es rojo; una regla de `patterns`/`reuse` que nunca casó en los últimos `historyCommits` commits sale como aviso. Depende del reloj, así que NO va en el gate: corrélo programado (un cron de tu CI) y declaralo en `runner`.",
+    "statusDatePattern": "Fecha del último gate completo:\\W*(\\d{4}-\\d{2}-\\d{2})",
+    "statusMaxAgeDays": 14,
+    "historyCommits": 400,
+    "runner": ".github/workflows/drift.yml"
+  },
+  "deploy": {
+    "$comment": "DESPLEGAR POR UN CAMINO, A CUALQUIER NUBE. `targets` declara cada destino: `command` (array, sin shell), `approval` (`agent` = el agente lo corre sin pedir permiso porque el script verifica; `human` = Claude Code le pregunta al humano), `branch`, `requires` (cleanTree · branch · synced · gate · env; sin la clave rigen todas), `env` (NOMBRES de variables, nunca valores), `planCommand` opcional de sólo lectura (`terraform plan`, `kubectl diff`) que corre en el dry-run, `remote`, `timeoutMs`. `entry` son las formas exactas del punto de entrada que `deploy-guard` reconoce. `bash.deny`/`mcp.deny` = destruir un entorno entero (lo hace el humano); `bash.ask`/`mcp.ask` = desplegar por fuera del camino, o imprimir secretos al transcript (`hint: false`: ahí el camino seguro no aplica). Lo de leer (logs, estado, listar) no casa nada y decide el permiso normal. `mcp.commandFields` = los campos donde una herramienta MCP recibe un comando de CLI como texto: se miden con las reglas de bash. Viaja con `targets` VACÍO: las reglas protegen la sesión desde el primer día, y cada destino lo declara el equipo (ejemplos por nube en docs/despliegue.md). Empezá con `approval: human` y pasá a `agent` sólo lo que ya desplegaste varias veces sin sorpresas. Lo leen `.claude/hooks/deploy-guard.mjs` y `scripts/deploy.mjs`. Ver docs/despliegue.md.",
+    "entry": [
+      "node scripts/deploy.mjs",
+      "npm run deploy --"
+    ],
+    "ledger": ".git/harness-deploys.log",
+    "remote": "origin",
+    "reason": "lo que llega a un entorno tiene que ser un commit que pasó el gate y que el equipo ve en el remoto; si no, el incidente de producción no se puede reproducir.",
+    "targets": {
+      "aws-dev": {
+        "description": "AWS (us-east-2 por defecto): Pulumi construye la imagen, la publica en ECR y crea ALB + Fargate + S3 + DynamoDB + SNS. Estado de Pulumi en S3.",
+        "command": [
+          "bash",
+          "infra/deploy.sh"
+        ],
+        "planCommand": [
+          "bash",
+          "infra/deploy.sh",
+          "preview"
+        ],
+        "approval": "human",
+        "branch": "main",
+        "requires": [
+          "cleanTree",
+          "branch",
+          "gate"
+        ],
+        "env": []
+      }
+    },
+    "$passExamples": "Lo que NO puede pedir permiso: leer el estado de cada nube. Es la mitad del pedido original («Claude Code está bloqueando mucho»): un freno que pregunta por un `kubectl get pods` se contesta sin leer. El self-test corre cada uno contra el hook y exige que no opine (P3).",
+    "passExamples": [
+      "aws s3 ls",
+      "aws sts get-caller-identity",
+      "az account show",
+      "az webapp list",
+      "gcloud run services list",
+      "kubectl get pods -n web",
+      "kubectl logs deploy/web",
+      "helm list",
+      "terraform plan",
+      "pulumi preview",
+      "railway logs",
+      "railway status",
+      "vercel ls",
+      "fly status",
+      "docker build -t web .",
+      "gh run list",
+      "aws ec2 describe-instances",
+      "aws eks describe-cluster --name prod",
+      "aws eks list-clusters",
+      "aws eks update-kubeconfig --name prod",
+      "eksctl get cluster",
+      "az aks show -g rg -n k8s",
+      "az aks get-credentials -g rg -n k8s",
+      "gcloud container clusters list",
+      "gcloud container clusters get-credentials k8s",
+      "gcloud deploy releases list",
+      "az containerapp show -n web -g rg"
+    ],
+    "bash": {
+      "deny": [
+        {
+          "pattern": "\\b(terraform|tofu|terragrunt)\\s+destroy\\b|\\b(terraform|tofu)\\s+apply\\b.*\\s-destroy\\b|\\bpulumi\\s+(destroy|stack\\s+rm)\\b|\\bcdk\\s+destroy\\b|\\b(sam|serverless|sls)\\s+(delete|remove)\\b|\\bazd\\s+down\\b",
+          "reason": "destruye la infraestructura entera declarada por el IaC. No tiene ctrl-Z y no es una tarea de agente."
+        },
+        {
+          "pattern": "\\baz\\s+group\\s+delete\\b|\\baz\\s+sql\\s+(server|db)\\s+delete\\b|\\bgcloud\\s+projects\\s+delete\\b|\\bgcloud\\s+sql\\s+instances\\s+delete\\b|\\baws\\s+cloudformation\\s+delete-stack\\b|\\baws\\s+s3\\s+rb\\b|\\baws\\s+s3\\s+rm\\b.*--recursive|\\baws\\s+rds\\s+delete-db|\\bkubectl\\s+delete\\s+(ns|namespaces?)\\b",
+          "reason": "borra un entorno, una base de datos o un bucket entero: los datos no vuelven."
+        },
+        {
+          "pattern": "\\b(fly|flyctl)\\s+apps\\s+(destroy|delete)\\b|\\bheroku\\s+apps:destroy\\b|\\bvercel\\s+(remove|rm)\\b|\\brailway\\s+delete\\b",
+          "reason": "borra la aplicación entera del proveedor, con su historial de despliegues."
+        },
+        {
+          "pattern": "\\baws\\s+eks\\s+delete-(cluster|nodegroup|fargate-profile)\\b|\\beksctl\\s+delete\\s+(cluster|nodegroup|fargateprofile)\\b|\\bgcloud\\s+container\\s+(clusters|node-pools)\\s+delete\\b|\\baz\\s+aks\\s+(delete|nodepool\\s+delete)\\b|\\baws\\s+ecs\\s+delete-cluster\\b|\\baws\\s+dynamodb\\s+delete-table\\b",
+          "reason": "borra un clúster administrado (EKS, GKE, AKS, ECS) o una tabla: todo lo que corre o vive ahí se va con él."
+        }
+      ],
+      "ask": [
+        {
+          "pattern": "\\baws\\s+(cloudformation\\s+(deploy|create-stack|update-stack|execute-change-set)|ecs\\s+(update-service|run-task)|lambda\\s+(update-function-code|update-function-configuration|publish-version|update-alias)|s3\\s+(cp|sync|mv)|elasticbeanstalk\\s+(update-environment|create-application-version)|apprunner\\s+(start-deployment|update-service)|amplify\\s+start-job|deploy\\s+create-deployment)\\b|\\b(sam|cdk|eb|serverless|sls)\\s+deploy\\b|\\bcopilot\\s+\\w+\\s+deploy\\b",
+          "reason": "despliega o modifica recursos en AWS por fuera del camino declarado: sin gate, sin rama verificada y sin registro."
+        },
+        {
+          "pattern": "\\baz\\s+(webapp|functionapp|containerapp|staticwebapp|aks)\\s+(deploy|up|update|create|restart|scale)\\b|\\baz\\s+deployment\\s+(group|sub|mg|tenant)\\s+create\\b|\\baz\\s+acr\\s+build\\b|\\bazd\\s+(up|deploy|provision)\\b|\\bfunc\\s+azure\\s+functionapp\\s+publish\\b",
+          "reason": "despliega o modifica recursos en Azure por fuera del camino declarado: sin gate, sin rama verificada y sin registro."
+        },
+        {
+          "pattern": "\\bgcloud\\s+(app\\s+deploy|run\\s+(deploy|services\\s+update)|functions\\s+deploy|builds\\s+submit)\\b|\\bfirebase\\s+deploy\\b",
+          "reason": "despliega en Google Cloud o Firebase por fuera del camino declarado: sin gate, sin rama verificada y sin registro."
+        },
+        {
+          "pattern": "\\baws\\s+eks\\s+(create|update|associate|tag)-(?!kubeconfig)[a-z-]+|\\beksctl\\s+(create|upgrade|scale|update|set|utils\\s+update-[a-z-]+)\\b|\\bgcloud\\s+container\\s+(clusters|node-pools)\\s+(create|update|upgrade|resize)\\b|\\baz\\s+aks\\s+(upgrade|start|stop|nodepool\\s+(add|update|upgrade|scale))\\b|\\bgcloud\\s+deploy\\s+(releases\\s+(create|promote)|rollouts\\s+(approve|advance|retry|cancel))\\b",
+          "reason": "crea o cambia un clúster administrado (EKS, GKE, AKS) o promueve un release de Cloud Deploy por fuera del camino declarado."
+        },
+        {
+          "pattern": "\\bkubectl\\s+(apply|create|replace|patch|scale|set\\s+image|rollout\\s+(restart|undo)|delete)\\b|\\bhelm\\s+(install|upgrade|rollback|uninstall)\\b|\\bargocd\\s+app\\s+(sync|rollback|set|delete)\\b|\\bskaffold\\s+(run|deploy)\\b",
+          "reason": "cambia lo que corre en el clúster por fuera del camino declarado (GitOps o `deploy.targets`)."
+        },
+        {
+          "pattern": "\\b(terraform|tofu|terragrunt)\\s+(apply|import|taint|state\\s+(rm|mv|push))\\b|\\bpulumi\\s+(up|import|refresh)\\b|\\bansible-playbook\\b",
+          "reason": "aplica cambios de infraestructura. Mostrá primero el plan (`terraform plan`, `pulumi preview`) y que el humano lo lea."
+        },
+        {
+          "pattern": "\\brailway\\s+(up|redeploy|down)\\b|\\bvercel\\s+(deploy|promote|rollback)\\b|\\bvercel\\b.*\\s--prod\\b|\\bnetlify\\s+deploy\\b|\\b(fly|flyctl)\\s+(deploy|scale|secrets\\s+set)\\b|\\bheroku\\s+(container:release|releases:rollback|config:set|ps:scale)\\b|\\bgit\\s+push\\s+heroku\\b|\\bdocker\\s+push\\b|\\bgh\\s+workflow\\s+run\\b|\\bgh\\s+release\\s+create\\b",
+          "reason": "publica o despliega por fuera del camino declarado: sin gate, sin rama verificada y sin registro."
+        },
+        {
+          "pattern": "\\baws\\s+secretsmanager\\s+get-secret-value\\b|\\baws\\s+ssm\\s+get-parameters?\\b.*--with-decryption|\\baz\\s+keyvault\\s+secret\\s+show\\b|\\bgcloud\\s+secrets\\s+versions\\s+access\\b|\\bkubectl\\s+get\\s+secrets?\\b.*-o\\s*=?\\s*(yaml|json|jsonpath)|\\brailway\\s+variables\\b|\\bheroku\\s+config\\s*$|\\bvercel\\s+env\\s+pull\\b|^\\s*(printenv|env)\\s*$",
+          "reason": "imprime secretos en el transcript, que queda guardado y puede viajar en un log o un resumen. Si hace falta un valor, que el humano lo pase al proceso por variable de entorno.",
+          "hint": false
+        },
+        {
+          "$comment": "LA RED, y va ÚLTIMA: ninguna lista de comandos de nube está completa. Cualquier verbo destructivo de un CLI de nube que no casó una regla específica pregunta. Sin esta regla, 11 de 22 comandos probados (EKS, GKE, AKS, EC2) pasaban callados. Las lecturas no traen estos verbos; `passExamples` lo prueba.",
+          "pattern": "\\b(aws|az|gcloud|eksctl|azd|doctl|oci|ibmcloud)\\s[^|;&]*\\b[a-z-]*(delete|terminate|destroy|purge|deregister|remove|disable)[a-z-]*\\b",
+          "reason": "borra, termina o deshabilita algo en la nube, y ninguna regla específica lo reconoce. Si es lo pedido, que lo confirme el humano."
+        }
+      ]
+    },
+    "mcp": {
+      "commandFields": [
+        "cli_command",
+        "command"
+      ],
+      "deny": [
+        {
+          "pattern": "^mcp__.+__(delete[-_](volume|bucket|database|db|project|environment|stack|cluster)|destroy)",
+          "reason": "borra datos o un entorno entero del proveedor: no vuelve."
+        }
+      ],
+      "ask": [
+        {
+          "pattern": "^mcp__.+__(deploy|redeploy|create[-_]deployment|accept[-_]deploy|rollback|promote|deploy[-_]template|restart[-_]service|update[-_]service|create[-_]service|delete[-_]service|set[-_]variables|delete[-_]variables?|update[-_]function|scale)",
+          "reason": "cambia lo que corre en un entorno a través de un servidor MCP, por fuera del camino declarado."
+        }
+      ]
+    }
+  },
+  "ops": {
+    "$comment": "OPERAR SIN SALIRSE DEL ALCANCE. Lo lee scripts/ops.mjs (infra, salud, logs, costos): sólo lectura por código, sólo esta cuenta y esta región, sólo lo etiquetado con `tag`. `profile` es el perfil del humano (AWS_PROFILE lo pisa). `monthlyBudgetUsd` es el presupuesto que infra/ declara con aws.budgets (FinOps). Ver wiki/Operación-en-AWS.md.",
+    "account": "173962541009",
+    "region": "us-east-2",
+    "profile": "univalle",
+    "stack": "dev",
+    "tag": {
+      "key": "Project",
+      "value": "FraudGuard"
+    },
+    "cluster": "fraudguard-dev",
+    "service": "fraudguard-dev-api",
+    "logGroup": "/ecs/fraudguard-dev",
+    "monthlyBudgetUsd": 100
+  },
+  "library": {
+    "$comment": "La biblioteca: los docs indexados por tipo (graph · table · document) y ubicados en bases de conocimiento. Recién instalada no tiene bases: corré `node scripts/library.mjs migrate` (dry-run) y declará las bases que propone, con `concept` y `scope`. Cuando `node scripts/library.mjs check` salga verde, sumá la señal `library index (docs)` a `gate.signals`. Guía: docs/biblioteca.md del repo agent-harness.",
+    "agent": "librarian",
+    "route": "library",
+    "root": "docs",
+    "appendix": "docs/INDICE.md",
+    "catalog": ".claude/library/catalog.json",
+    "ignore": [],
+    "bases": []
+  },
+  "install": {
+    "activators": {
+      "scripts/cycle-check.mjs": "workflow.branchPattern",
+      "scripts/harness-map.mjs": "taxonomy",
+      "scripts/drift-check.mjs": "drift",
+      ".claude/hooks/deploy-guard.mjs": "deploy.bash.ask",
+      "scripts/deploy.mjs": "deploy.entry",
+      "scripts/ci-investigate.mjs": "ci.investigate.listCommand",
+      "scripts/library.mjs": "library.root"
+    }
+  },
+  "purityImportSyntax": [
+    "^\\s*(?:import|from)\\s+{mod}\\b",
+    "importlib\\.import_module\\(\\s*['\"]{mod}['\"]"
+  ],
+  "$perfil": "Generado con el/los perfil(es): python. El perfil trae la FORMA del stack; las reglas y las señales del gate las escribe este equipo."
+}
