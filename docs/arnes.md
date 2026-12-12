@@ -41,7 +41,7 @@ Una señal **omitida** no es verde, y el modo `fast` tampoco es entregable: omit
 | UserPromptSubmit | `sdd-router.mjs` | pone el criterio delante del agente según el tamaño del pedido |
 | PreToolUse | `protected-paths.mjs` | secretos, modelos registrados, CSV generados y derivados no los edita el agente |
 | PreToolUse | `bash-guard.mjs` | comandos irreversibles (`deploy.sh destroy`, `pulumi destroy`) o que saltan la verificación |
-| PreToolUse | `deploy-guard.mjs` | desplegar por fuera de `node scripts/deploy.mjs aws-dev` pregunta al humano |
+| PreToolUse | `deploy-guard.mjs` | desplegar por fuera de `node scripts/deploy.mjs aws-dev` / `aws-prod` pregunta al humano |
 | PreToolUse | `reuse-guard.mjs` | un cliente S3 directo cuando ya existe `proyect/src/storage.py` |
 | PostToolUse | `post-edit-check.mjs` | corre el lint del archivo tocado y marca el gate pendiente |
 | Stop | `gate-stop.mjs` | no se cierra con código editado y gate sin correr |

@@ -282,3 +282,80 @@ def test_presupuesto_mensual_filtrado_por_el_tag_con_dos_avisos():
         assert tipos == ["ACTUAL", "FORECASTED"], tipos
         assert all(n["subscriberSnsTopicArns"] for n in b["notifications"])
     return infra.budget.id.apply(check)
+
+
+# ------------------------------------------------------- crear y destruir el ambiente
+# El ambiente tiene que poder destruirse entero con `deploy.sh destroy`: un bucket con objetos,
+# un repositorio ECR con imágenes o una tabla con protección contra borrado hacen fallar el
+# destroy a mitad de camino y dejan recursos huérfanos que siguen cobrando.
+@pulumi.runtime.test
+def test_destruir_no_deja_recursos_huerfanos():
+    def check(_):
+        (_, bucket), = _de_tipo("aws:s3/bucket:Bucket")
+        assert bucket.get("forceDestroy") is True, "el bucket con objetos frena el destroy"
+        (_, repo), = _de_tipo("aws:ecr/repository:Repository")
+        assert repo.get("forceDelete") is True, "el repositorio con imágenes frena el destroy"
+        for nombre, tabla in _de_tipo("aws:dynamodb/table:Table"):
+            assert not tabla.get("deletionProtectionEnabled"), f"{nombre}: protección contra borrado"
+    return infra.budget.id.apply(check)
+
+
+def test_stack_prod_se_confirma_con_su_nombre(tmp_path):
+    # El mismo deploy.sh crea y destruye `prod`: STACK elige el stack y CONFIRMAR debe nombrarlo.
+    script, log, env = _stubs(tmp_path)
+    env = {**env, "STACK": "prod"}
+    assert _correr(script, env, confirmar="dev").returncode == 3
+    assert "pulumi up" not in log.read_text()
+    r = _correr(script, env, confirmar="prod")
+    assert r.returncode == 0, r.stderr
+    llamadas = log.read_text()
+    assert "pulumi stack select prod --create" in llamadas
+    assert "pulumi up --yes --refresh --diff" in llamadas
+    r = _correr(script, env, "destroy", confirmar="prod")
+    assert r.returncode == 0, r.stderr
+    assert any(x.split()[:3] == ["pulumi", "destroy", "--yes"] for x in log.read_text().splitlines())
+
+
+def _stubs_job(tmp_path):
+    """run_job.sh con aws/pulumi falsos: anota llamadas; la tarea «termina» con exit 0."""
+    (tmp_path / "infra" / "scripts").mkdir(parents=True)
+    script = tmp_path / "infra" / "scripts" / "run_job.sh"
+    script.write_text((INFRA_DIR / "scripts" / "run_job.sh").read_text())
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    log = tmp_path / "llamadas.log"
+    falsos = {
+        "aws": 'echo "aws $*" >> "$LOG"; case "$*" in *get-caller-identity*) echo 123456789012;; '
+               '*run-task*) echo arn:tarea;; esac',
+        "pulumi": 'echo "pulumi $*" >> "$LOG"; [ "$1 $2" = "stack output" ] && echo "--cluster c"; true',
+    }
+    for nombre, cuerpo in falsos.items():
+        f = bin_ / nombre
+        f.write_text(f"#!/bin/bash\n{cuerpo}\n")
+        f.chmod(f.stat().st_mode | stat.S_IEXEC)
+    env = {"PATH": f"{bin_}:/usr/bin:/bin", "LOG": str(log), "HOME": str(tmp_path),
+           "PULUMI_HOME": str(tmp_path / "ph")}
+    return script, log, env
+
+
+def test_run_job_opera_sobre_el_stack_pedido(tmp_path):
+    # Con dev y prod vivos, el job no puede caer en «el último stack seleccionado»: entra al
+    # backend de estado de la cuenta y selecciona STACK (dev por defecto) antes de leer outputs.
+    script, log, env = _stubs_job(tmp_path)
+    r = subprocess.run(["bash", str(script), "train"], env={**env, "STACK": "prod"},
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    llamadas = log.read_text().splitlines()
+    login = next(i for i, x in enumerate(llamadas) if x.startswith("pulumi login s3://"))
+    select = llamadas.index("pulumi stack select prod")
+    output = next(i for i, x in enumerate(llamadas) if x.startswith("pulumi stack output"))
+    assert login < select < output
+    assert "fraudguard-pulumi-state-123456789012-us-east-2" in llamadas[login]
+
+
+def test_run_job_sin_stack_usa_dev(tmp_path):
+    script, log, env = _stubs_job(tmp_path)
+    r = subprocess.run(["bash", str(script), "drift"], env=env, capture_output=True, text=True,
+                       timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert "pulumi stack select dev" in log.read_text().splitlines()

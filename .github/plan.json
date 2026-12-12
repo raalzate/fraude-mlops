@@ -40,6 +40,11 @@
       "title": "v0.3.0 — Drift con tráfico real",
       "state": "open",
       "description": "El monitoreo deja de leer el CSV sintético de producción y mide PSI sobre el log de predicciones de DynamoDB."
+    },
+    {
+      "title": "v1.0.0 — Producción",
+      "state": "open",
+      "description": "El sistema completo corre en un ambiente `prod` propio, que se crea y se destruye por el camino declarado, desde un commit de main que pasó el gate."
     }
   ],
   "issues": [
@@ -91,6 +96,16 @@
       "labels": ["sdd:feature", "area:monitor"],
       "state": "open",
       "body": "## Problema\n\nEl drift diario compara contra `data/production.csv`, un lote sintético fijo: en producción nunca va a mostrar el drift real.\n\n## Criterios de aceptación\n\n- [ ] `monitor/drift.py` lee la ventana de las últimas 24 h del log de predicciones (sin BUCKET: disco local).\n- [ ] Prueba offline con un log sintético que trae drift en `canal`."
+    },
+    {
+      "title": "infra — ambiente prod creable y destruible",
+      "milestone": "v1.0.0 — Producción",
+      "labels": [
+        "sdd:task",
+        "area:infra"
+      ],
+      "state": "open",
+      "body": "## Problema\n\nSólo existe el stack `dev`: no hay un ambiente de producción declarado, y `run_job.sh` lanza los jobs en «el último stack seleccionado», que con dev y prod vivos puede ser el equivocado.\n\n## Criterios de aceptación\n\n- [ ] Destino `aws-prod` en `deploy.targets` con todas las precondiciones (incluida `synced`).\n- [ ] `STACK=prod CONFIRMAR=prod bash infra/deploy.sh [destroy]` crea y destruye prod; confirmar con otro nombre no hace nada (prueba).\n- [ ] El destroy no deja huérfanos: bucket, ECR y DynamoDB se pueden borrar con datos (prueba).\n- [ ] `run_job.sh` selecciona `STACK` (default `dev`) antes de leer outputs (prueba).\n- [ ] Wiki «Operación en AWS» documenta crear y destruir cada ambiente."
     }
   ]
 }
