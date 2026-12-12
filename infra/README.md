@@ -14,6 +14,7 @@ en otro lado. Decisión: `../docs/decisions/0001-infra-proyecto-propio.md`.
 | `test_infra.py` | mocks de Pulumi: forma de la infra y contrato entre proyectos, sin AWS |
 | `deploy.sh` | despliegue desde CloudShell (estado de Pulumi en S3) |
 | [run_job.sh](scripts/run_job.sh) | lanza bajo demanda la tarea Fargate `train` o `drift` |
+| [aws-cli.md](aws-cli.md) | la misma infraestructura traducida a AWS CLI, paso a paso (crear, verificar, destruir) |
 
 ## Probar sin AWS
 
